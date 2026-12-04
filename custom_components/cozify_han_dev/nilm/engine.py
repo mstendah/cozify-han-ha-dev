@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from .detector import Event, StepDetector
 from .model import Model
 from .signatures import Cycle, Library, Signature
-from .store import Store
+from .store import Store, signature_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,8 +45,8 @@ class NilmEngine:
         self.refresh_personal()
 
     def refresh_personal(self) -> None:
-        for s in self.store.personal_signatures():
-            self.library.add(s)
+        personal = self.store.personal_signatures()
+        self.library.sigs = [s for s in self.library.sigs if s.source != "personal"] + personal
 
     # ------------------------------------------------------------------
     def feed(self, ts: float, p: list[float], q: list[float] | None = None) -> list[Result]:
@@ -137,7 +137,23 @@ class NilmEngine:
         if not got:
             return
         cyc, _ = got
-        sid = "p_" + "".join(ch for ch in name.lower() if ch.isalnum())[:32]
         self.store.set_label(cycle_id, name, "user")
-        self.store.learn(sid, name, category, cyc)
+        self.store.learn(signature_id(name), name, category, cyc)
         self.refresh_personal()
+        self.reclassify()
+
+    def reclassify(self) -> int:
+        """Name earlier unknown cycles that now match one of the user's own signatures.
+
+        Only personal signatures are used, so naming one sauna cycle names the
+        sauna's earlier cycles too, but the generic starter library never
+        overwrites unknown cycles after the fact. Returns how many were named.
+        """
+        named = 0
+        for cid, cyc in self.store.unlabelled_cycles():
+            personal = [(s, v) for s, v in self.library.match(cyc) if s.source == "personal"]
+            if personal and personal[0][1] >= CONFIDENT:
+                sig, sc = personal[0]
+                self.store.set_auto_label(cid, sig.id, sc, sig.name, "auto:personal")
+                named += 1
+        return named

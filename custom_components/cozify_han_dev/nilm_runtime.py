@@ -51,6 +51,8 @@ class NilmRuntime:
         self._mask_open: dict[str, float] = {}
         self._mask_spans: list[tuple[float, float]] = []
         self.engine = NilmEngine(store, mask_pred=self._masked, model=model)
+        # name earlier unknown cycles that match the user's own signatures
+        self.engine.reclassify()
         self.last: dict | None = None
         self.listeners: list = []     # sensors to refresh
         self._unsub: list = []

@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.4.1 – 2026-12-04
+
+Naming an appliance now works for appliances that draw different power at different times, such as a sauna with one, two or three elements on. And when you name a cycle, earlier unknown cycles that match are named too.
+
+**Do I need to do anything?** Update and restart Home Assistant if you use appliance learning. Names you have already given are kept and re-learned automatically.
+
+<details>
+<summary>Technical details</summary>
+
+- Bug: all labels with the same name were averaged into one personal signature. Labelling a sauna's 6.8 kW, 4.5 kW and 2.3 kW cycles as "Bastun" gave one 4.6 kW signature that matched none of them. Now each power level (same phases, within 30 %) gets its own signature with the same name.
+- The local database is upgraded once (schema version 2): personal signatures are rebuilt from the cycles you labelled, keeping their categories.
+- New: after labelling, and at startup, unknown cycles that match one of your own signatures (score ≥ 0.55) are named automatically (`auto:personal`). The generic starter library never renames earlier cycles.
+- New tests for power levels, averaging within a level, naming earlier cycles and the database upgrade.
+
+</details>
+
 ## 1.4.0 – 2026-12-04
 
 Home Assistant now finds the Cozify HAN on your network by itself: it shows up under *Discovered* and is added with one tap, without typing an IP address. If the HAN gets a new IP address, the integration follows it automatically.

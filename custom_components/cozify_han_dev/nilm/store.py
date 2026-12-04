@@ -27,6 +27,13 @@ CREATE TABLE IF NOT EXISTS context (
 CREATE INDEX IF NOT EXISTS ix_context_ts ON context(ts);
 """
 
+SCHEMA_VERSION = 2          # 2: one personal signature per power level of a named appliance
+SAME_MODE_TOL = 0.3         # labelled cycles within this relative power share a signature
+
+
+def signature_id(name: str) -> str:
+    return "p_" + "".join(ch for ch in name.lower() if ch.isalnum())[:32]
+
 
 def _locked(fn):
     @functools.wraps(fn)
@@ -45,6 +52,10 @@ class Store:
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
+            self.rebuild_personal()
+            self.db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            self.db.commit()
 
     @_locked
     def close(self) -> None:
@@ -108,20 +119,73 @@ class Store:
 
     # --- personal signatures -------------------------------------------
     @_locked
-    def learn(self, sid: str, name: str, category: str, c: Cycle) -> None:
-        """Online update of a personal signature (running mean, min/max duration)."""
-        r = self.db.execute("SELECT * FROM personal WHERE id=?", (sid,)).fetchone()
+    def learn(self, sid: str, name: str, category: str, c: Cycle) -> str:
+        """Online update of a personal signature (running mean, min/max duration).
+
+        One appliance can draw different power (a sauna with one, two or three
+        elements on). Each power level gets its own signature with the same name,
+        so they are not averaged into a level the appliance never has.
+        Returns the id of the signature that was updated or created.
+        """
         d = c.duration or 0.0
-        if r is None:
+        best, best_rel = None, None
+        for r in self.db.execute("SELECT * FROM personal WHERE name=?", (name,)):
+            if r["phases"] != c.n_phases:
+                continue
+            rel = abs(c.total_w - r["power_w"]) / max(r["power_w"], 1.0)
+            if rel <= SAME_MODE_TOL and (best_rel is None or rel < best_rel):
+                best, best_rel = r, rel
+        if best is None:
+            new_id, k = sid, 2
+            while self.db.execute("SELECT 1 FROM personal WHERE id=?", (new_id,)).fetchone():
+                new_id, k = f"{sid}_{k}", k + 1
             self.db.execute("INSERT INTO personal VALUES (?,?,?,?,?,?,?,?,?)",
-                            (sid, name, category, c.n_phases, c.total_w, abs(sum(c.dq)), d, d, 1))
-        else:
-            n = r["n"] + 1
-            self.db.execute(
-                "UPDATE personal SET power_w=?, power_var=?, dur_min=?, dur_max=?, n=? WHERE id=?",
-                (r["power_w"] + (c.total_w - r["power_w"]) / n,
-                 r["power_var"] + (abs(sum(c.dq)) - r["power_var"]) / n,
-                 min(r["dur_min"], d), max(r["dur_max"], d), n, sid))
+                            (new_id, name, category, c.n_phases, c.total_w, abs(sum(c.dq)), d, d, 1))
+            self.db.commit()
+            return new_id
+        n = best["n"] + 1
+        self.db.execute(
+            "UPDATE personal SET power_w=?, power_var=?, dur_min=?, dur_max=?, n=? WHERE id=?",
+            (best["power_w"] + (c.total_w - best["power_w"]) / n,
+             best["power_var"] + (abs(sum(c.dq)) - best["power_var"]) / n,
+             min(best["dur_min"], d), max(best["dur_max"], d), n, best["id"]))
+        self.db.commit()
+        return best["id"]
+
+    @_locked
+    def rebuild_personal(self) -> int:
+        """Re-learn all personal signatures from the cycles the user labelled.
+
+        Used once when upgrading from 1.4.0 and earlier, where labels of different
+        power levels with the same name were averaged into one signature.
+        """
+        categories = {r["name"]: r["category"] for r in self.db.execute("SELECT name, category FROM personal")}
+        rows = self.db.execute(
+            "SELECT id, label FROM cycles WHERE label_src='user' AND end IS NOT NULL ORDER BY id").fetchall()
+        self.db.execute("DELETE FROM personal")
+        for r in rows:
+            got = self.get_cycle(r["id"])
+            if got:
+                self.learn(signature_id(r["label"]), r["label"], categories.get(r["label"], "other"), got[0])
+        self.db.commit()
+        return len(rows)
+
+    @_locked
+    def unlabelled_cycles(self) -> list[tuple[int, Cycle]]:
+        """Finished cycles nobody has named yet (a hint device's suggestion does not count)."""
+        out = []
+        for r in self.db.execute(
+                "SELECT id FROM cycles WHERE status='new' AND end IS NOT NULL"
+                " AND (label IS NULL OR label_src='context')").fetchall():
+            got = self.get_cycle(r["id"])
+            if got:
+                out.append((r["id"], got[0]))
+        return out
+
+    @_locked
+    def set_auto_label(self, cid: int, sig_id: str, score: float, label: str, src: str) -> None:
+        self.db.execute("UPDATE cycles SET sig_id=?, score=?, label=?, label_src=?, status='auto' WHERE id=?",
+                        (sig_id, score, label, src, cid))
         self.db.commit()
 
     @_locked
