@@ -208,6 +208,22 @@ async def async_setup_entry(hass, entry, async_add_entities):
     ]
     async_add_entities(sensors)
 
+    # --- Appliance learning (only when enabled in the options) ---
+    rt = hass.data.get(DOMAIN, {}).get(f"nilm_{entry.entry_id}")
+    if rt is not None:
+        nilm_sensors = [
+            NilmUnknownSensor(coordinator, entry, rt, device_info_init),
+            NilmLastSensor(coordinator, entry, rt, device_info_init),
+            NilmActiveSensor(coordinator, entry, rt, device_info_init),
+        ]
+        rt.listeners.extend(nilm_sensors)
+        async_add_entities(nilm_sensors)
+
+        def _feed():
+            hass.async_create_task(rt.async_process(coordinator.data))
+
+        entry.async_on_unload(coordinator.async_add_listener(_feed))
+
 
 class CozifyBaseEntity(CoordinatorEntity):
     def __init__(self, coordinator, entry, device_info_data=None):
@@ -531,3 +547,90 @@ class CozifyDiagnosticSensor(CozifyBaseEntity, SensorEntity):
     @property
     def native_value(self):
         return self._val
+
+
+class _NilmBase(CozifyBaseEntity, SensorEntity):
+    """Common base for the appliance learning sensors."""
+
+    _attr_should_poll = False
+    _unrecorded_attributes = frozenset({"events", "appliances", "alternatives"})
+
+    def __init__(self, coordinator, entry, runtime, device_info_data):
+        super().__init__(coordinator, entry, device_info_data)
+        self._rt = runtime
+
+
+class NilmUnknownSensor(_NilmBase):
+    """Number of detected events nobody has named yet."""
+
+    def __init__(self, coordinator, entry, runtime, device_info_data):
+        super().__init__(coordinator, entry, runtime, device_info_data)
+        self._attr_name = "Cozify HAN Dev Unknown Appliance Events"
+        self._attr_unique_id = f"{entry.entry_id}_nilm_unknown"
+        self._attr_icon = "mdi:help-circle-outline"
+        self._attr_native_unit_of_measurement = "events"
+
+    @property
+    def native_value(self):
+        try:
+            return self._rt.store.count("new")
+        except Exception:
+            return None
+
+    @property
+    def extra_state_attributes(self):
+        try:
+            rows = self._rt.store.unknown(10)
+        except Exception:
+            return {}
+        return {"events": [
+            {"id": r["id"], "start": r["start"], "end": r["end"],
+             "power_w": round(abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"])),
+             "phases": sum(1 for k in ("dp1", "dp2", "dp3") if abs(r[k]) > 0.25 * max(abs(r["dp1"]), abs(r["dp2"]), abs(r["dp3"]), 1))}
+            for r in rows]}
+
+
+class NilmLastSensor(_NilmBase):
+    """The most recently completed appliance cycle."""
+
+    def __init__(self, coordinator, entry, runtime, device_info_data):
+        super().__init__(coordinator, entry, runtime, device_info_data)
+        self._attr_name = "Cozify HAN Dev Last Appliance Event"
+        self._attr_unique_id = f"{entry.entry_id}_nilm_last"
+        self._attr_icon = "mdi:washing-machine"
+
+    @property
+    def native_value(self):
+        last = self._rt.last
+        if not last:
+            return None
+        return last.get("label") or "unknown"
+
+    @property
+    def extra_state_attributes(self):
+        return dict(self._rt.last or {})
+
+
+class NilmActiveSensor(_NilmBase):
+    """Estimated appliances running right now (from the on-step alone)."""
+
+    def __init__(self, coordinator, entry, runtime, device_info_data):
+        super().__init__(coordinator, entry, runtime, device_info_data)
+        self._attr_name = "Cozify HAN Dev Active Appliances"
+        self._attr_unique_id = f"{entry.entry_id}_nilm_active"
+        self._attr_icon = "mdi:flash"
+        self._attr_native_unit_of_measurement = "appliances"
+
+    def _est(self):
+        return self._rt.engine.active_estimates()
+
+    @property
+    def native_value(self):
+        return len(self._est())
+
+    @property
+    def extra_state_attributes(self):
+        return {"appliances": [
+            {"name": (sig.name if sig and sc >= 0.4 else "unknown"), "power_w": round(abs(ev.total)),
+             "since": ev.ts, "confidence": round(sc, 2)}
+            for ev, sig, sc in self._est()]}

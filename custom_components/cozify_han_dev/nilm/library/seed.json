@@ -1,0 +1,19 @@
+{
+  "_comment": "Generic starting points, NOT measured data. They exist only so that a fresh install can make a first guess. Replace/extend with personal and community signatures. Numbers are typical Nordic household values.",
+  "version": 1,
+  "signatures": [
+    {"id": "kettle", "name": "Vattenkokare", "category": "kitchen", "phases": 1, "power_w": 2000, "power_tol": 0.35, "dur_min_s": 40, "dur_max_s": 360, "confidence": 0.4},
+    {"id": "microwave", "name": "Mikrovågsugn", "category": "kitchen", "phases": 1, "power_w": 1200, "power_tol": 0.3, "dur_min_s": 20, "dur_max_s": 900, "confidence": 0.3},
+    {"id": "stove_plate", "name": "Spisplatta", "category": "kitchen", "phases": 1, "power_w": 1500, "power_tol": 0.5, "dur_min_s": 120, "dur_max_s": 5400, "confidence": 0.25},
+    {"id": "oven", "name": "Ugn", "category": "kitchen", "phases": 1, "power_w": 2200, "power_tol": 0.3, "dur_min_s": 120, "dur_max_s": 600, "confidence": 0.25},
+    {"id": "dishwasher_heat", "name": "Diskmaskin (värmesteg)", "category": "kitchen", "phases": 1, "power_w": 2000, "power_tol": 0.2, "dur_min_s": 600, "dur_max_s": 3000, "confidence": 0.35},
+    {"id": "washer_heat", "name": "Tvättmaskin (värmesteg)", "category": "laundry", "phases": 1, "power_w": 2000, "power_tol": 0.2, "dur_min_s": 600, "dur_max_s": 3600, "confidence": 0.35},
+    {"id": "dryer", "name": "Torktumlare", "category": "laundry", "phases": 1, "power_w": 2300, "power_tol": 0.25, "dur_min_s": 1200, "dur_max_s": 9000, "confidence": 0.3},
+    {"id": "fridge", "name": "Kyl/frys (kompressor)", "category": "cooling", "phases": 1, "power_w": 120, "power_tol": 0.5, "dur_min_s": 120, "dur_max_s": 2400, "confidence": 0.3},
+    {"id": "heatpump_compressor", "name": "Värmepump (kompressor)", "category": "heating", "phases": 1, "power_w": 1200, "power_tol": 0.7, "dur_min_s": 600, "dur_max_s": 86400, "confidence": 0.2},
+    {"id": "sauna_heater", "name": "Bastuaggregat", "category": "wellness", "phases": 3, "power_w": 7000, "power_tol": 0.4, "dur_min_s": 1200, "dur_max_s": 14400, "confidence": 0.35},
+    {"id": "water_heater_3ph", "name": "Varmvattenberedare (3-fas)", "category": "heating", "phases": 3, "power_w": 6000, "power_tol": 0.5, "dur_min_s": 300, "dur_max_s": 14400, "confidence": 0.25},
+    {"id": "ev_charger_3ph", "name": "Elbilsladdning (3-fas)", "category": "ev", "phases": 3, "power_w": 8000, "power_tol": 0.5, "dur_min_s": 900, "dur_max_s": 86400, "confidence": 0.4, "mask": true},
+    {"id": "ev_charger_1ph", "name": "Elbilsladdning (1-fas)", "category": "ev", "phases": 1, "power_w": 3500, "power_tol": 0.5, "dur_min_s": 900, "dur_max_s": 86400, "confidence": 0.2, "mask": true}
+  ]
+}

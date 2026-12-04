@@ -1,0 +1,74 @@
+# Appliance learning (experimental)
+
+Learns which appliances run in the home from the Cozify HAN readings alone
+(non-intrusive load monitoring). **Off by default, local only.**
+
+## Turn it on
+
+Settings -> Devices & services -> Cozify HAN (dev) -> Configure:
+
+- **Appliance learning**: on/off.
+- **Known loads to mask** (optional): entities that are "on"/"charging" while a known big load runs, for example the EV charger status. Events during that time are ignored so they do not pollute the learning.
+- **Devices that give hints** (optional): switches, plugs, lights or sensors. If one changes state when an event starts, the event is labelled with that device.
+
+## What you get
+
+- `sensor.cozify_han_dev_unknown_appliance_events`: number of events nobody has named (attribute `events` lists the latest).
+- `sensor.cozify_han_dev_last_appliance_event`: the last completed event and how sure the guess is.
+- `sensor.cozify_han_dev_active_appliances`: what seems to be running right now (guess from the start step only).
+- Bus events `cozify_han_dev_unknown_appliance` and `cozify_han_dev_appliance_detected` for automations (for example a phone notification with "what was this?").
+- Services `cozify_han_dev.label_cycle` (teach the name) and `cozify_han_dev.ignore_cycle`.
+
+## How it works
+
+1. Per phase, settled steps in active power are detected (default threshold 80 W). Steps on different phases within 4 s are one event.
+2. An on-step is paired with the off-step that undoes it. A three-phase load that starts one phase at a time is recognised as one cycle.
+3. The cycle (power per phase, reactive power if the meter has it, duration) is compared with the signature library. Personal signatures (learned from your labels) beat the generic seed.
+4. A confident match is labelled automatically, otherwise the event goes to the unknown list.
+5. Everything is stored in a local SQLite file in the Home Assistant `.storage` folder. Nothing leaves the machine.
+
+The seed library (`nilm/library/seed.json`) is **generic starting points, not measured data**.
+
+## Trained model (optional)
+
+The rules above work from day one. When enough confirmed examples exist, a small model can be trained on a computer and copied to Home Assistant:
+
+1. Copy `.storage/cozify_han_dev_appliances.db` from Home Assistant (Samba or SSH add-on).
+2. `python3 tools/export_cycles.py appliances.db > cycles.csv` (only events **you** named are exported, never the automatic guesses; no entity names).
+3. `pip install scikit-learn numpy`, then `python3 tools/train.py cycles.csv -o appliance_model.json` (prints a cross-validation report).
+4. Copy the file to the Home Assistant config folder as `cozify_han_dev_appliance_model.json` and reload the integration.
+
+The model is a small random forest saved as JSON and evaluated in plain Python on the Home Assistant machine, so it needs no extra libraries and no cloud. It only overrides the rules when it is at least 60 % sure and never over a confident personal signature. A bad or missing file is ignored. The model can only name appliances that exist in the library (seed or personal signatures).
+
+## Limits (be honest about them)
+
+- Loads below roughly 80 W are not separable. Overlapping loads can be mistaken for one.
+- A three-phase load whose phases switch off several seconds apart can be reported as separate single-phase cycles.
+- Heaters that cycle under thermostat control look like many short events.
+
+## Shared library (design, **not implemented**)
+
+Goal: users who opt in help a common library of appliance profiles (for example "Harvia sauna heater, model X, 3-phase 2 x 3 kW") and receive the same in return.
+
+What would be shared (per appliance, only after the user has named it and confirmed):
+
+| Field | Example | Notes |
+| --- | --- | --- |
+| `category`, `brand`, `model` | sauna / Harvia / "M3" | chosen from a catalog or typed; the user confirms |
+| `phases`, `voltage_class` | 3, 230/400 | no phase letters |
+| `power_w`, `power_var` | 6000, 150 | rounded to 5 % steps |
+| `duration` profile | 20-180 min | histogram buckets |
+| `shape` | "3 steps" | coarse step shape only |
+| `country` | FI | coarse region only |
+| `n` | 14 | number of observations |
+
+Never shared: timestamps, time of day, weekday, household or device ids, IP address, free text, the aggregate consumption, the list of other appliances, or anything about when the home is empty.
+
+Safeguards: explicit opt-in per household with a preview of exactly what would be sent; upload with a random install id that rotates; the server only publishes a profile when several independent households contributed (k-anonymity, for example k >= 5) and uses medians so single homes cannot be recognised; the library is downloaded as a whole file and matched locally, so the server never learns what a given home has; the user can withdraw and ask for deletion.
+
+Starting data, all openly licensed, to bootstrap generic profiles before any community data exists (check each licence and cite it before use):
+
+- SmartNIALMeter (Switzerland, 20 homes, three-phase, heat pumps, EV chargers, stoves; CC BY).
+- DARCK (Germany, one apartment, 1 Hz, kitchen appliances; CC BY 4.0).
+- REFIT and UK-DALE (UK, long-term appliance-level data), Plegma (Greece, 13 homes).
+- Manufacturer data sheets for rated power (for example sauna heaters).

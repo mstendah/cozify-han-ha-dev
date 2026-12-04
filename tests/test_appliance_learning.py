@@ -1,0 +1,81 @@
+"""Integration tests for the opt-in appliance learning."""
+import time
+from itertools import count
+from unittest.mock import patch
+
+from homeassistant.const import CONF_HOST
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
+
+from custom_components.cozify_han_dev.const import DOMAIN
+from custom_components.cozify_han_dev.nilm_runtime import EVENT_DETECTED, EVENT_UNKNOWN
+
+from .conftest import HOST
+
+UNKNOWN = "sensor.cozify_han_dev_unknown_appliance_events"
+LAST = "sensor.cozify_han_dev_last_appliance_event"
+
+
+async def _setup(hass, options, tmp_path=None):
+    if tmp_path is not None:
+        hass.config.config_dir = str(tmp_path)
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST}, options=options, entry_id="nilm_entry")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def _meter(p1, p2=100, p3=100):
+    tot = p1 + p2 + p3
+    return {"pi": [tot, p1, p2, p3], "pe": [0, 0, 0, 0], "r": [0, 0, 0, 0]}
+
+
+async def _feed(hass, entry, segs):
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    clock = count(int(time.time()) + 1000 + _feed.calls * 100_000, 10)   # always after real samples
+    _feed.calls += 1
+    with patch("custom_components.cozify_han_dev.nilm_runtime._now", lambda: next(clock)):
+        for n, p in segs:
+            for _ in range(n):
+                await rt.async_process({"realtime": _meter(*p)})
+    await hass.async_block_till_done()
+    return rt
+
+
+_feed.calls = 0
+
+
+async def test_off_by_default_creates_no_learning_entities(hass, mock_han):
+    mock_han()
+    entry = await _setup(hass, {})
+    assert hass.states.get(UNKNOWN) is None
+    assert f"nilm_{entry.entry_id}" not in hass.data.get(DOMAIN, {})
+
+
+async def test_unknown_event_fires_and_can_be_labelled(hass, mock_han, tmp_path):
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    assert hass.states.get(UNKNOWN).state == "0"
+    unknown = async_capture_events(hass, EVENT_UNKNOWN)
+
+    await _feed(hass, entry, [(30, (200, 100, 100)), (90, (200, 100, 740)), (30, (200, 100, 100))])
+    assert len(unknown) == 1
+    cid = unknown[0].data["cycle_id"]
+    assert hass.states.get(UNKNOWN).state == "1"
+
+    await hass.services.async_call(DOMAIN, "label_cycle",
+                                   {"cycle_id": cid, "name": "Luftavfuktare"}, blocking=True)
+    detected = async_capture_events(hass, EVENT_DETECTED)
+    await _feed(hass, entry, [(30, (200, 100, 100)), (90, (200, 100, 740)), (30, (200, 100, 100))])
+    assert len(detected) == 1 and detected[0].data["label"] == "Luftavfuktare"
+    assert hass.states.get(LAST).state == "Luftavfuktare"
+
+
+async def test_charging_entity_masks_the_event(hass, mock_han, tmp_path):
+    mock_han()
+    hass.states.async_set("sensor.charger_status", "charging")
+    entry = await _setup(hass, {"appliance_learning": True,
+                                "appliance_mask_entities": ["sensor.charger_status"]}, tmp_path)
+    unknown = async_capture_events(hass, EVENT_UNKNOWN)
+    await _feed(hass, entry, [(30, (200, 100, 100)), (90, (200, 100, 740)), (30, (200, 100, 100))])
+    assert unknown == []

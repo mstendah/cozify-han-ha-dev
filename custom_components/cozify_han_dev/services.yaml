@@ -1,0 +1,40 @@
+label_cycle:
+  name: Label an appliance event
+  description: Tell the appliance learning what an unknown event was. The integration learns the signature and recognises it next time.
+  fields:
+    cycle_id:
+      name: Event id
+      description: Id from the unknown appliance event or the Unknown events sensor.
+      required: true
+      example: 42
+      selector:
+        number:
+          min: 1
+          max: 100000000
+          mode: box
+    name:
+      name: Appliance name
+      description: Your name for the appliance, for example "Dehumidifier".
+      required: true
+      example: Dehumidifier
+      selector:
+        text:
+    category:
+      name: Category
+      description: Optional group, for example kitchen, laundry, heating.
+      required: false
+      default: other
+      selector:
+        text:
+ignore_cycle:
+  name: Ignore an appliance event
+  description: Hide an unknown event so it is not asked about again.
+  fields:
+    cycle_id:
+      name: Event id
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 100000000
+          mode: box

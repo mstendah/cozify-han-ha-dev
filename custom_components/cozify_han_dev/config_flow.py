@@ -2,6 +2,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
+from homeassistant.helpers import selector
 from .const import DOMAIN
 
 class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -66,14 +67,27 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
             return self.async_create_entry(title="", data=user_input)
 
         # Haetaan nykyinen arvo. Huom: self.config_entry on nyt käytettävissä superin kautta
-        current_interval = self.config_entry.options.get("update_interval", 5)
+        opts = self.config_entry.options
+        current_interval = opts.get("update_interval", 5)
 
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
                 vol.Optional(
-                    "update_interval", 
+                    "update_interval",
                     default=current_interval
                 ): vol.All(vol.Coerce(int), vol.Range(min=5, max=60)),
+                vol.Optional(
+                    "appliance_learning",
+                    default=opts.get("appliance_learning", False)
+                ): bool,
+                vol.Optional(
+                    "appliance_mask_entities",
+                    default=opts.get("appliance_mask_entities", [])
+                ): selector.EntitySelector(selector.EntitySelectorConfig(multiple=True)),
+                vol.Optional(
+                    "appliance_context_entities",
+                    default=opts.get("appliance_context_entities", [])
+                ): selector.EntitySelector(selector.EntitySelectorConfig(multiple=True)),
             })
         )

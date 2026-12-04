@@ -2,6 +2,19 @@
 
 This is the development copy of the [official Cozify HAN integration](https://github.com/cozify/han-home-assistant). It is based on the official code at commit `0d27a23` (version 1.0.14).
 
+## 1.0.14-dev.3 (unreleased)
+
+### New (experimental, off by default)
+
+- **Appliance learning**: detects when appliances start and stop from the HAN readings and learns their signatures. Enable it in the integration options. See [docs/APPLIANCE_LEARNING.md](docs/APPLIANCE_LEARNING.md).
+  - New sensors: `Unknown Appliance Events`, `Last Appliance Event`, `Active Appliances`.
+  - New services: `cozify_han_dev.label_cycle` and `cozify_han_dev.ignore_cycle`.
+  - New bus events: `cozify_han_dev_unknown_appliance` and `cozify_han_dev_appliance_detected`.
+  - Options: mask known loads (for example EV charger status) and hint devices (switches, plugs, sensors).
+  - Everything is processed and stored locally. Nothing is sent anywhere.
+  - Optional trained model (`cozify_han_dev_appliance_model.json` in the config folder), with `tools/train.py` and `tools/export_cycles.py` for training on a computer.
+  - Existing sensors are unchanged. With the option off nothing new is created.
+
 ## 1.0.14-dev.2 (2026-11-06)
 
 ### Changed

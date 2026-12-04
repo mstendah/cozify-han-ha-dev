@@ -16,5 +16,18 @@
       "already_configured": "Tämä laite on jo määritetty."
     }
   },
-  "title": "Cozify HAN (dev)"
+  "title": "Cozify HAN (dev)",
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cozify HAN (dev)",
+        "data": {
+          "update_interval": "Update interval (s)",
+          "appliance_learning": "Appliance learning (experimental)",
+          "appliance_mask_entities": "Known loads to mask (e.g. EV charger status)",
+          "appliance_context_entities": "Devices that give hints (switches, plugs, sensors)"
+        }
+      }
+    }
+  }
 }
