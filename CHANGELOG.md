@@ -4,6 +4,23 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.5.1 – 2026-12-04
+
+The live stream (SSE) now always comes back quickly after a disturbance. While it is away, the integration polls as before.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- The retry delay starts again at 5 s whenever the lost connection had delivered meter data. Before, the delay kept doubling across separate drops during the day, up to 5 minutes, even when the stream had worked fine in between.
+- A stream that stays open but stops sending is noticed after 30 s instead of 60 s (three missed meter messages at the HAN's 10 s rate).
+- A HAN that answers 404 on `/sse` is checked again every 15 minutes instead of every hour.
+- `Data Source` has a new attribute `reconnects`: how many times a working stream was lost and opened again.
+- New tests for the retry sequence.
+
+</details>
+
 ## 1.5.0 – 2026-12-04
 
 Every appliance you name now gets its own entity that is on while the appliance runs, for example `binary_sensor.cozify_han_dev_bastun`. Use it on dashboards and in automations like any other sensor.

@@ -4,8 +4,9 @@ Experimental and opt-in. Newer HAN firmware pushes HAN_METER_MESSAGE (and state 
 configuration changes) over SSE. While the stream delivers, the coordinator gets each
 message through async_set_updated_data, which also postpones the next poll. If the
 stream stops, the normal poll runs again after one update interval, so polling is the
-automatic fallback. Firmware without /sse answers 404; then the stream is retried
-once an hour and polling carries on as before.
+automatic fallback. The stream is always tried again: after a network error or a
+stall within seconds to a few minutes, and on firmware that answers 404 every
+15 minutes, while polling carries on in between.
 """
 from __future__ import annotations
 
@@ -22,8 +23,8 @@ _LOGGER = logging.getLogger(__name__)
 
 RETRY_MIN_S = 5
 RETRY_MAX_S = 300
-UNSUPPORTED_RETRY_S = 3600
-READ_TIMEOUT_S = 60       # no data at all for this long: reconnect
+UNSUPPORTED_RETRY_S = 900
+READ_TIMEOUT_S = 30       # no data for this long (3 missed meter messages): reconnect
 
 METER = "HAN_METER_MESSAGE"
 STATE = "HAN_STATE_MESSAGE"
@@ -74,6 +75,8 @@ class HanStream:
         self.last_message: float | None = None
         self.messages = 0
         self.last_error: str | None = None
+        self.reconnects = 0              # times a working stream was lost (then retried)
+        self._session_data = False       # meter data arrived on the current connection
         self._stop = False
 
     @property
@@ -87,24 +90,30 @@ class HanStream:
         self.status = "stopped"
 
     async def run(self) -> None:
+        """Keep the stream open; whatever goes wrong, try again later."""
         delay = RETRY_MIN_S
         while not self._stop:
+            self._session_data = False
             try:
-                got_data = await self._connect_once()
+                await self._connect_once()
             except asyncio.CancelledError:
                 self.status = "stopped"
                 raise
-            except Exception as err:  # network errors, bad payloads: back off and retry
+            except Exception as err:  # network errors, stalls, bad payloads
                 self.status, self.last_error = "error", str(err) or type(err).__name__
-                _LOGGER.debug("HAN stream error: %s", self.last_error)
-                got_data = False
+                _LOGGER.debug("HAN stream lost: %s", self.last_error)
             if self._stop:
                 break
             if self.status == "unsupported":
                 await asyncio.sleep(UNSUPPORTED_RETRY_S)
                 delay = RETRY_MIN_S
                 continue
-            delay = RETRY_MIN_S if got_data else min(delay * 2, RETRY_MAX_S)
+            if self._session_data:
+                # the stream worked until now: count the drop and come back quickly
+                self.reconnects += 1
+                delay = RETRY_MIN_S
+            else:
+                delay = min(delay * 2, RETRY_MAX_S)
             await asyncio.sleep(delay)
 
     async def _connect_once(self) -> bool:
@@ -114,7 +123,7 @@ class HanStream:
         try:
             if resp.status in (404, 405, 501):
                 if self.status != "unsupported":
-                    _LOGGER.info("This HAN firmware has no /sse, using polling (checked again in 1 h)")
+                    _LOGGER.info("This HAN has no /sse right now, using polling (checked again in 15 min)")
                 self.status = "unsupported"
                 return False
             if resp.status != 200:
@@ -158,5 +167,6 @@ class HanStream:
         self.messages += 1
         if kind == METER:
             self.last_message = time.time()
+            self._session_data = True
         self._coordinator.async_set_updated_data(new)
         return kind == METER

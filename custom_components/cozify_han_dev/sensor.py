@@ -722,5 +722,6 @@ class CozifyDataSourceSensor(CozifyBaseEntity, SensorEntity):
             "stream_messages": self._stream.messages,
             "last_stream_message": dt_util.utc_from_timestamp(last).isoformat() if last else None,
             "last_error": self._stream.last_error,
+            "reconnects": self._stream.reconnects,
         }
 

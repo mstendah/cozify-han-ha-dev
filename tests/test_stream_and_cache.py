@@ -108,3 +108,66 @@ async def test_firmware_without_sse_falls_back_to_polling(hass, mock_han):
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=30))
     await hass.async_block_till_done()
     assert len(_calls(aioclient_mock, "/meter")) > before
+
+
+async def test_stream_is_retried_after_it_drops(hass, mock_han):
+    """1.5.1: a lost stream is opened again quickly; the backoff restarts after a working session."""
+    from custom_components.cozify_han_dev import stream as stream_mod
+
+    calls = {"n": 0}
+    sleeps = []
+
+    class FakeResp:
+        status = 200
+
+        def __init__(self, lines):
+            self._lines = lines
+            self.content = self
+
+        def __aiter__(self):
+            return self._gen()
+
+        async def _gen(self):
+            for line in self._lines:
+                yield line
+            raise TimeoutError("Timeout on reading data from socket")
+
+        def release(self):
+            pass
+
+    class FakeSession:
+        async def get(self, *a, **k):
+            calls["n"] += 1
+            if calls["n"] in (2, 3):
+                raise OSError("Connect call failed")
+            body = _meter_message(1000 + calls["n"], 1735682400000).encode()
+            return FakeResp([line + b"\n" for line in body.split(b"\n")])
+
+    class Coord:
+        data = {}
+
+        def async_set_updated_data(self, d):
+            self.data = d
+
+    async def extras(_):
+        return {}
+
+    async def fake_sleep(s):
+        sleeps.append(s)
+        if len(sleeps) >= 4:
+            hs.stop()
+
+    hs = stream_mod.HanStream(FakeSession(), HOST, Coord(), extras)
+    with patch.object(stream_mod.asyncio, "sleep", fake_sleep):
+        await hs.run()
+    # worked -> drop (5 s) -> fail (10 s) -> fail (20 s) -> worked -> drop (back to 5 s)
+    assert sleeps == [5, 10, 20, 5]
+    assert hs.reconnects == 2
+    assert hs.messages == 2
+
+
+def test_firmware_without_sse_is_rechecked_every_15_minutes():
+    from custom_components.cozify_han_dev import stream as stream_mod
+
+    assert stream_mod.UNSUPPORTED_RETRY_S == 900
+    assert stream_mod.READ_TIMEOUT_S == 30
