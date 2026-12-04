@@ -115,3 +115,37 @@ async def test_services_still_work_after_reload(hass, mock_han, tmp_path):
     await hass.services.async_call(DOMAIN, "ignore_cycle", {"cycle_id": 1}, blocking=True)
     await hass.services.async_call(
         DOMAIN, "label_cycle", {"cycle_id": 1, "name": "Kettle", "category": "kitchen"}, blocking=True)
+
+
+async def test_named_appliance_gets_its_own_entity(hass, mock_han, tmp_path):
+    """1.5.0: labelling creates binary_sensor.cozify_han_dev_<name>, on while it runs plus a hold."""
+    from unittest.mock import patch
+
+    from custom_components.cozify_han_dev import nilm_runtime
+
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    unknown = async_capture_events(hass, EVENT_UNKNOWN)
+    await _feed(hass, entry, [(30, (200, 100, 100)), (90, (200, 100, 740)), (30, (200, 100, 100))])
+    assert hass.states.get("binary_sensor.cozify_han_dev_luftavfuktare") is None
+
+    await hass.services.async_call(DOMAIN, "label_cycle", {
+        "cycle_id": unknown[0].data["cycle_id"], "name": "Luftavfuktare", "category": "other"}, blocking=True)
+    await hass.async_block_till_done()
+    state = hass.states.get("binary_sensor.cozify_han_dev_luftavfuktare")
+    assert state is not None
+    assert state.attributes["last_power_w"] == 640
+
+    await _feed(hass, entry, [(30, (200, 100, 100)), (90, (200, 100, 740)), (30, (200, 100, 100))])
+    assert hass.states.get("binary_sensor.cozify_han_dev_luftavfuktare").state == "on"   # within the hold
+
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    last_end = rt.seen["Luftavfuktare"]["end"]
+    assert rt.running("Luftavfuktare", now=last_end + 60) is True
+    later = last_end + nilm_runtime.HOLD_S + 60
+    assert rt.running("Luftavfuktare", now=later) is False
+    with patch.object(nilm_runtime, "_now", return_value=later):
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+    # the entity comes back after a restart, from the stored signatures
+    assert hass.states.get("binary_sensor.cozify_han_dev_luftavfuktare") is not None

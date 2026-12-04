@@ -4,6 +4,25 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.5.0 – 2026-12-04
+
+Every appliance you name now gets its own entity that is on while the appliance runs, for example `binary_sensor.cozify_han_dev_bastun`. Use it on dashboards and in automations like any other sensor.
+
+**Do I need to do anything?** No. If you use appliance learning, the entities appear for the appliances you have already named. Naming a new one adds its entity right away.
+
+<details>
+<summary>Technical details</summary>
+
+- New `binary_sensor` platform (device class `running`), one entity per personally named appliance, on the HAN device. Entity id `binary_sensor.cozify_han_dev_<slug of the name>`.
+- On while an open on-step matches the appliance's own signature (score ≥ 0.55), and for 5 minutes after its last cycle, so pulsing loads stay on between pulses.
+- Attributes: `category`, `last_power_w`, `last_start`, `last_end`, `energy_today_kwh` (on-step power × duration of today's cycles with that name).
+- Icon from the category (heating/sauna: fire, kitchen: stove, laundry: washing machine, water: water heater, cooling: fridge, ev: car).
+- `label_cycle` adds the entity for a new name at once and refreshes the others.
+- The sensor and binary_sensor platforms are set up one after the other, so the appliance entities share the sensors' data coordinator.
+- New test: labelling creates the entity, it stays on within the hold, turns off after it, and comes back after a reload.
+
+</details>
+
 ## 1.4.1 – 2026-12-04
 
 Naming an appliance now works for appliances that draw different power at different times, such as a sauna with one, two or three elements on. And when you name a cycle, earlier unknown cycles that match are named too.

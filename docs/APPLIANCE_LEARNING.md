@@ -20,6 +20,10 @@ Settings -> Devices & services -> Cozify HAN (dev) -> Configure:
 - Services `cozify_han_dev.label_cycle` (teach the name) and `cozify_han_dev.ignore_cycle`.
 - Service `cozify_han_dev.learn_from_history` (see below).
 
+## Named appliances as entities
+
+Every appliance you name gets its own entity, `binary_sensor.cozify_han_dev_<name>` (for example `binary_sensor.cozify_han_dev_bastun`). It is **on** while the appliance runs, and stays on for 5 minutes after its last detected cycle, so loads that pulse (a sauna or a heater switching every minute) do not flicker. Attributes: `category`, `last_power_w`, `last_start`, `last_end` and `energy_today_kwh` (a rough estimate from the detected cycles). New names get their entity right away, without a restart. Use them in dashboards and automations like any other sensor.
+
 ## Learn from history
 
 You do not have to wait for new events. `cozify_han_dev.learn_from_history` looks through the HAN readings Home Assistant has already recorded and finds past appliance events:

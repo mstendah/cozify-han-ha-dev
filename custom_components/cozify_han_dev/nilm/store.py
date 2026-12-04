@@ -107,6 +107,17 @@ class Store:
         return self.db.execute("SELECT COUNT(*) FROM cycles WHERE status=?", (status,)).fetchone()[0]
 
     @_locked
+    def last_by_label(self) -> dict[str, dict]:
+        """The latest finished cycle of each named appliance."""
+        out: dict[str, dict] = {}
+        for r in self.db.execute(
+                "SELECT label, start, end, dp1, dp2, dp3 FROM cycles WHERE label IS NOT NULL"
+                " AND status IN ('labelled','auto') AND end IS NOT NULL ORDER BY end"):
+            out[r["label"]] = {"start": r["start"], "end": r["end"],
+                               "power_w": round(abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"]))}
+        return out
+
+    @_locked
     def energy_by_label(self, since: float) -> dict[str, float]:
         """Rough energy per label (Wh) from labelled cycles: on-step power x duration."""
         out: dict[str, float] = {}

@@ -17,6 +17,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_setup_nilm(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+    # after the sensors: the named appliances share their coordinator
+    await hass.config_entries.async_forward_entry_setups(entry, ["binary_sensor"])
 
     return True
 
@@ -35,4 +37,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     rt = hass.data.get(DOMAIN, {}).pop(f"nilm_{entry.entry_id}", None)
     if rt is not None:
         await rt.async_stop()
-    return await hass.config_entries.async_unload_platforms(entry, ["sensor"])
+    hass.data.get(DOMAIN, {}).pop(f"coordinator_{entry.entry_id}", None)
+    return await hass.config_entries.async_unload_platforms(entry, ["sensor", "binary_sensor"])

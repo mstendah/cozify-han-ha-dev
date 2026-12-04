@@ -254,6 +254,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
     async_add_entities(sensors)
 
+    # shared with the binary_sensor platform (named appliances)
+    hass.data.setdefault(DOMAIN, {})[f"coordinator_{entry.entry_id}"] = (coordinator, device_info_init)
+
     # --- Appliance learning (only when enabled in the options) ---
     rt = hass.data.get(DOMAIN, {}).get(f"nilm_{entry.entry_id}")
     if rt is not None:

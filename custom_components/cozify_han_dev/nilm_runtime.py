@@ -24,6 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 EVENT_UNKNOWN = f"{DOMAIN}_unknown_appliance"
 EVENT_DETECTED = f"{DOMAIN}_appliance_detected"
 CHARGING_STATES = {"charging", "on", "true"}
+HOLD_S = 300   # a named appliance counts as running this long after its last cycle
 
 def _now() -> float:
     return time.time()
@@ -57,6 +58,12 @@ class NilmRuntime:
         self.listeners: list = []     # sensors to refresh
         self._unsub: list = []
         self._replaying = False
+        # Per named appliance: latest cycle and energy today (for the appliance entities)
+        self.seen: dict[str, dict] = store.last_by_label()
+        self.energy_today: dict[str, float] = {}
+        self._energy_day: str | None = None
+        self.refresh_energy()
+        self.on_new_appliance = None   # set by the binary_sensor platform
 
     # --- masking of loads we already know (e.g. EV chargers) --------------
     def _masked(self, ts: float) -> bool:
@@ -87,6 +94,45 @@ class NilmRuntime:
         self.hass.async_add_executor_job(
             self.store.add_context, _now(), event.data["entity_id"], s_new)
 
+    # --- named appliances ------------------------------------------------------
+    def appliances(self) -> dict[str, str]:
+        """Appliances the user has named: name -> category."""
+        out: dict[str, str] = {}
+        for sig in self.engine.library.sigs:
+            if sig.source == "personal":
+                out.setdefault(sig.name, sig.category)
+        return out
+
+    def running(self, name: str, now: float | None = None) -> bool:
+        """On while a matching on-step is open, and for HOLD_S after its last cycle.
+
+        The hold keeps pulsing loads (a sauna or a heater switching every minute) on
+        between pulses instead of flickering.
+        """
+        now = now or _now()
+        last = self.seen.get(name)
+        if last and now - last["end"] < HOLD_S:
+            return True
+        for ev, sig, sc in self.engine.active_estimates():
+            if sig is not None and sig.source == "personal" and sig.name == name and sc >= 0.55:
+                return True
+        return False
+
+    def refresh_energy(self) -> None:
+        """Energy today per named appliance (run in the executor)."""
+        midnight = dt_util.start_of_local_day().timestamp()
+        self.energy_today = {k: round(v / 1000.0, 3) for k, v in self.store.energy_by_label(midnight).items()}
+        self._energy_day = dt_util.now().date().isoformat()
+
+    async def async_appliances_changed(self) -> None:
+        """After labelling: refresh entities and add one for a new name."""
+        self.seen = await self.hass.async_add_executor_job(self.store.last_by_label)
+        await self.hass.async_add_executor_job(self.refresh_energy)
+        if self.on_new_appliance:
+            self.on_new_appliance()
+        for ent in self.listeners:
+            ent.async_write_ha_state()
+
     # --- data in ---------------------------------------------------------
     async def async_process(self, data: dict) -> None:
         rt = (data or {}).get("realtime") or {}
@@ -109,8 +155,13 @@ class NilmRuntime:
             }
             if res.label == "masked":
                 continue
+            if res.label and res.status in ("auto", "labelled"):
+                self.seen[res.label] = {"start": res.cycle.start, "end": res.cycle.end or _now(),
+                                        "power_w": round(res.cycle.total_w)}
             self.last = payload
             self.hass.bus.async_fire(EVENT_DETECTED if res.label else EVENT_UNKNOWN, payload)
+        if results or self._energy_day != dt_util.now().date().isoformat():
+            await self.hass.async_add_executor_job(self.refresh_energy)
         if results:
             for ent in self.listeners:
                 ent.async_write_ha_state()
@@ -303,8 +354,7 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
         cur = _runtime()
         await hass.async_add_executor_job(
             cur.engine.label, call.data["cycle_id"], call.data["name"], call.data["category"])
-        for ent in cur.listeners:
-            ent.async_write_ha_state()
+        await cur.async_appliances_changed()
 
     async def _ignore(call: ServiceCall) -> None:
         cur = _runtime()
