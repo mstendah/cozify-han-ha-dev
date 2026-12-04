@@ -31,10 +31,16 @@
           "prefer_sse": "Reaaliaikainen tietovirta (SSE), kun laite tukee sitä, muuten kysely (kokeellinen)",
           "appliance_learning": "Laitteiden tunnistus (kokeellinen)",
           "appliance_mask_entities": "Peitettävät tunnetut kuormat (esim. latauslaitteen tila)",
-          "appliance_context_entities": "Vihjeitä antavat laitteet (kytkimet, pistorasiat, anturit)"
+          "appliance_context_entities": "Vihjeitä antavat laitteet (kytkimet, pistorasiat, anturit)",
+          "appliance_auto_hints": "Käytä talon laitteita automaattisesti (kytkimet, pistorasiat, latauslaitteet, lämpöpumput, lämpötilat)",
+          "appliance_exclude_areas": "Alueet, jotka EIVÄT ole tämän mittarin takana (muut rakennukset)",
+          "appliance_exclude_entities": "Pois jätettävät laitteet"
         },
         "data_description": {
-          "prefer_sse": "Lukee mittaukset laitteen Server-Sent Events -virrasta (GET /sse). Jos laiteohjelmistossa ei ole /sse-päätettä tai virta katkeaa, integraatio jatkaa kyselyllä kuten ennenkin."
+          "prefer_sse": "Lukee mittaukset laitteen Server-Sent Events -virrasta (GET /sse). Jos laiteohjelmistossa ei ole /sse-päätettä tai virta katkeaa, integraatio jatkaa kyselyllä kuten ennenkin.",
+          "appliance_auto_hints": "Tehoanturit vähennetään HAN-lukemista, kun niiden vaiheet ovat selvillä, ja ne nimeävät tapahtumat suoraan. Kytkimet, lämpöpumput ja lämpötilan muutokset toimivat vihjeinä ja nimeävät tapahtumat itse, kun ne ovat osuneet samanlaiseen tapahtumaan tarpeeksi usein. Kaikki pysyy paikallisena.",
+          "appliance_exclude_areas": "Esimerkiksi toinen talo tai kesämökki samassa Home Assistantissa: sen laitteet eivät näy tässä HAN-mittarissa.",
+          "appliance_exclude_entities": "Esimerkiksi toinen koko talon mittari, joka peittäisi kaiken."
         }
       }
     }

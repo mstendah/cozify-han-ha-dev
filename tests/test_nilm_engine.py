@@ -73,6 +73,8 @@ def test_mask_predicate_hides_known_loads(tmp_path):
 
 
 def test_context_state_change_gives_a_hint(eng):
+    """A hint device the user listed is suggested at once."""
+    eng.trusted_hints = {"switch.garage_heater"}
     eng.store.add_context(1_700_000_300.0, "switch.garage_heater", "on")
     res = run(eng, [(300, (200, 100, 100)), (900, (200, 100, 740)), (300, (200, 100, 100))])
     assert res[0].label == "switch.garage_heater"

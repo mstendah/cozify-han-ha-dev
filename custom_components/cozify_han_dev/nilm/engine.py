@@ -8,12 +8,15 @@ from dataclasses import dataclass
 from .detector import Event, StepDetector
 from .model import Model
 from .signatures import Cycle, Library, Signature
+from .meters import cycle_bucket
 from .store import Store, signature_id
 
 _LOGGER = logging.getLogger(__name__)
 
 MODEL_CONFIDENT = 0.6   # the trained model must be at least this sure to override the rules
 CONFIDENT = 0.55        # at or above: auto-labelled
+AUTO_HINT_N = 5         # a discovered hint names cycles itself after this many co-occurrences
+AUTO_HINT_SHARE = 0.8   # ... and when it accounts for at least this share of them
 MAX_OPEN_S = 12 * 3600  # an unmatched on-step older than this is dropped
 STAGGER_S = 60          # on-steps this close together may belong to one 3-phase load
 PAIR_TOL = 0.2          # relative tolerance for pairing on and off steps
@@ -40,6 +43,9 @@ class NilmEngine:
         self.open: list[Event] = []
         self.model = model
         self.mask_pred = mask_pred          # callable(ts) -> bool, true while a known load runs (EV)
+        self.namer = None                   # callable(cycle) -> name of a metered device, or None
+        self.hint_name = lambda e: e        # entity id -> name to show for a hint
+        self.trusted_hints: set[str] = set()  # hint devices the user listed in the options
         self.skip_existing = False          # history replay: do not store a cycle twice
         self.skipped = 0                    # cycles not stored because they already were
         self.refresh_personal()
@@ -96,9 +102,18 @@ class NilmEngine:
         if self.skip_existing and self.store.has_cycle_near(cyc.start):
             self.skipped += 1
             return None
-        if self.mask_pred and self.mask_pred(cyc.start):
-            cid = self.store.add_cycle(cyc, status="masked")
-            return Result(cid, cyc, None, 0.0, "masked", [], "masked")
+        masked = self.mask_pred(cyc.start) if self.mask_pred else None
+        if masked:
+            # EV charging or a metered device changing: handled elsewhere
+            name = masked if isinstance(masked, str) else "masked"
+            cid = self.store.add_cycle(cyc, label=name, label_src="mask", status="masked")
+            return Result(cid, cyc, None, 0.0, name, [], "masked", "mask")
+        if self.namer is not None:
+            # a device that measures its own power rose by the same amount: exact
+            name = self.namer(cyc)
+            if name:
+                cid = self.store.add_cycle(cyc, None, 1.0, name, "metered", "auto")
+                return Result(cid, cyc, None, 1.0, name, [], "auto", "metered")
         ctx = self.store.context_near(cyc.start)
         top = self.library.match(cyc)
         sig, sc = (top[0] if top else (None, 0.0))
@@ -115,11 +130,52 @@ class NilmEngine:
             pass
         elif sig and sc >= CONFIDENT:
             label, src, status = sig.name, "auto:" + sig.source, "masked" if sig.mask else "auto"
-        elif ctx and sc < CONFIDENT:
-            # a device that changed state right when this started is a strong hint
-            label, src, status = ctx[0]["entity"], "context", "new"
+        elif ctx:
+            label, src, status = self._hint(cyc, {r["entity"] for r in ctx})
         cid = self.store.add_cycle(cyc, sig.id if sig else None, sc, label, src, status)
         return Result(cid, cyc, sig, sc, label, top, status, src)
+
+    def _hint(self, cyc: Cycle, entities: set[str]) -> tuple[str | None, str | None, str]:
+        """Devices that changed when the cycle started.
+
+        Each co-occurrence is counted per kind of cycle (power and phases). A device the
+        user listed as a hint is suggested at once; a discovered one only after it has
+        shown up with this kind of cycle before, and it names the cycle automatically
+        once it has done so at least AUTO_HINT_N times and in AUTO_HINT_SHARE of cases.
+        """
+        bucket = cycle_bucket(cyc.n_phases, cyc.total_w)
+        self.store.add_assoc(bucket, entities)
+        best = self.store.best_assoc(bucket)
+        if best is None or best[0] not in entities:
+            trusted = sorted(entities & self.trusted_hints)
+            if trusted:
+                return self.hint_name(trusted[0]), "context", "new"
+            return None, None, "new"
+        entity, count, total = best
+        if count >= AUTO_HINT_N and count / total >= AUTO_HINT_SHARE:
+            return self.hint_name(entity), "auto:hint", "auto"
+        if count >= 2 or entity in self.trusted_hints:
+            return self.hint_name(entity), "context", "new"
+        return None, None, "new"
+
+    def late_hint(self, entity: str, ts: float, window: float = 180.0) -> int:
+        """A hint that is only known after the fact (a temperature that began to rise at ts).
+
+        Counts it for the cycles that started around ts and suggests it for the ones nobody
+        has named. Returns how many cycles got the suggestion.
+        """
+        n = 0
+        for cid, cyc, row in self.store.cycles_near(ts, window):
+            if row["status"] not in ("new", "auto"):
+                continue
+            bucket = cycle_bucket(cyc.n_phases, cyc.total_w)
+            self.store.add_assoc(bucket, {entity})
+            if row["status"] == "new" and (row["label"] is None or row["label_src"] == "context"):
+                best = self.store.best_assoc(bucket)
+                if best and best[0] == entity and (best[1] >= 2 or entity in self.trusted_hints):
+                    self.store.set_suggestion(cid, self.hint_name(entity))
+                    n += 1
+        return n
 
     # ------------------------------------------------------------------
     def active_estimates(self) -> list[tuple[Event, Signature | None, float]]:

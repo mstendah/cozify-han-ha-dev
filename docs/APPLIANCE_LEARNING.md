@@ -20,6 +20,17 @@ Settings -> Devices & services -> Cozify HAN (dev) -> Configure:
 - Services `cozify_han_dev.label_cycle` (teach the name) and `cozify_han_dev.ignore_cycle`.
 - Service `cozify_han_dev.learn_from_history` (see below).
 
+## Devices around the house (1.6.0)
+
+With *Use devices around the house automatically* on (default), appliance learning follows other devices in Home Assistant by itself. Nothing leaves Home Assistant.
+
+- **Power sensors** (smart plugs, EV chargers, anything with device class `power`): when a HAN cycle starts as a device's own power rises by about the same amount (within 45 s and 20 %), the cycle gets that device's name directly. After about three on/off changes the integration also knows which phases the device uses (learned from minute averages, so slow cloud sensors work). From then on its power is **subtracted** from the HAN readings, so the rest of the house stays visible, for example while the cars charge. Cycles that start while such a device changes power are masked with its name.
+- **Switches, fans, water heaters and heat pumps** (`hvac_action`): their changes are hints. A hint is counted per kind of cycle (power and phases). It is suggested from the second time it matches, and it names cycles automatically after five matches if it accounts for at least 80 % of them. Hint devices you list yourself are suggested at once, as before.
+- **Temperatures**: a rise of 2 °C or a fall of 1 °C within 15 minutes becomes a "heating" or "cooling" hint dated to when the trend began, for example a sauna warming up or a fridge cooling. It is matched to the cycles that started around then. A temperature hint is named after the sensor's area (a sensor in the area "Bastun" suggests "Bastun").
+- **Left out automatically**: estimates and sums (powercalc, template, integration, utility meter, statistics and similar) and the Cozify HAN integrations themselves.
+- **Areas NOT on this meter**: list other buildings in the same Home Assistant (another house, a summer cottage) so their devices are ignored. **Devices to leave out**: for example a second whole-house meter, which would otherwise hide everything.
+- EV chargers that drop off the network for a moment (`unavailable`) keep their current state, so charging stays masked.
+
 ## Named appliances as entities
 
 Every appliance you name gets its own entity, `binary_sensor.cozify_han_dev_<name>` (for example `binary_sensor.cozify_han_dev_bastun`). It is **on** while the appliance runs, and stays on for 5 minutes after its last detected cycle, so loads that pulse (a sauna or a heater switching every minute) do not flicker. Attributes: `category`, `last_power_w`, `last_start`, `last_end` and `energy_today_kwh` (a rough estimate from the detected cycles). New names get their entity right away, without a restart. Use them in dashboards and automations like any other sensor.

@@ -4,6 +4,29 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.6.0 – 2026-12-05
+
+Appliance learning now uses the other devices in your Home Assistant by itself: plugs and EV chargers that measure their own power name cycles directly and are subtracted from the HAN readings, and switches, heat pumps and temperatures (such as a sauna warming up) become hints that learn to name cycles. While the cars charge, the rest of the house is no longer hidden. The built-in starter library has been updated from published Finnish and research sources.
+
+**Do I need to do anything?** No, it is on by default. If the same Home Assistant also runs another building (a second house, a summer cottage), list its areas under Configure → *Areas NOT on this meter*.
+
+<details>
+<summary>Technical details</summary>
+
+- New options: `appliance_auto_hints` (default on), `appliance_exclude_areas`, `appliance_exclude_entities`.
+- Discovery: sensors with device class `power` or `temperature`, and `switch`, `fan`, `water_heater`, `climate` entities, excluding estimate and sum platforms (powercalc, template, integration, utility_meter, statistics, min_max, derivative, filter, group) and the Cozify HAN integrations. At most 400 entities.
+- Metered devices: a device whose power rose by about the cycle's power (±45 s, ±20 % or 150 W) names the cycle (`metered`). Phase shares are learned per device by regression of minute-average changes (at least six observations); once known, the device's power × shares is subtracted from the HAN phases. Cycles starting within 60 s of such a device's change are masked with its name.
+- Hints: co-occurrences are counted per cycle bucket (phases, 20 % power bins). Discovered hints are suggested from the second match and name cycles automatically (`auto:hint`) after five matches with at least 80 % share. Listed hint devices are suggested at once.
+- Temperature trends (+2 °C or −1 °C within 15 min) give a hint dated to the trend's onset and are matched to cycles that started within 3 minutes of it (`late_hint`).
+- Hint names: the device name for power sensors (suffixes such as "Charging power" removed), the area name for temperature sensors, the friendly name otherwise.
+- Events: a cycle with only a suggestion now fires `cozify_han_dev_unknown_appliance` with a `suggestion` field instead of `appliance_detected`.
+- Mask entities that become `unavailable` or `unknown` keep their state (EV chargers dropping off the network briefly).
+- New database tables `assoc` and `meters` (created automatically).
+- Starter library version 2 from published sources (Sähköteho-opas 2019, Helen consumption figures, Kelly & Knottenbelt 2015 via arXiv:2010.16050, nilm_metadata): sauna heaters three-phase about 7.5 kW and switched by their thermostat (short cycles allowed), hot water heaters 3 kW three-phase and 2 kW single-phase, EV 1-phase about 2.2 kW, new car block and cabin heaters. See `docs/SEED_SOURCES.md`.
+- New tests for phase-share learning and subtraction, metered naming, temperature trends, learned and late hints, and area exclusion.
+
+</details>
+
 ## 1.5.1 – 2026-12-04
 
 The live stream (SSE) now always comes back quickly after a disturbance. While it is away, the integration polls as before.

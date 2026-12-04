@@ -25,6 +25,12 @@ CREATE TABLE IF NOT EXISTS context (
   ts REAL, entity TEXT, state TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_context_ts ON context(ts);
+CREATE TABLE IF NOT EXISTS assoc (
+  bucket TEXT, entity TEXT, n INTEGER, PRIMARY KEY (bucket, entity)
+);
+CREATE TABLE IF NOT EXISTS meters (
+  entity TEXT PRIMARY KEY, sxx REAL, sxy1 REAL, sxy2 REAL, sxy3 REAL, n INTEGER
+);
 """
 
 SCHEMA_VERSION = 2          # 2: one personal signature per power level of a named appliance
@@ -234,6 +240,49 @@ class Store:
     def context_near(self, ts: float, window: float = 15.0) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM context WHERE ts BETWEEN ? AND ?",
                                (ts - window, ts + window)).fetchall()
+
+    # --- what tends to happen together -----------------------------------
+    @_locked
+    def add_assoc(self, bucket: str, entities: set[str]) -> None:
+        for e in entities:
+            self.db.execute("INSERT INTO assoc VALUES (?,?,1) ON CONFLICT(bucket, entity)"
+                            " DO UPDATE SET n = n + 1", (bucket, e))
+        self.db.commit()
+
+    @_locked
+    def best_assoc(self, bucket: str) -> tuple[str, int, int] | None:
+        """(entity, count, total) for the entity seen most often with this kind of cycle."""
+        rows = self.db.execute("SELECT entity, n FROM assoc WHERE bucket=? ORDER BY n DESC", (bucket,)).fetchall()
+        if not rows:
+            return None
+        return rows[0]["entity"], rows[0]["n"], sum(r["n"] for r in rows)
+
+    @_locked
+    def cycles_near(self, ts: float, window: float) -> list[tuple[int, Cycle, sqlite3.Row]]:
+        out = []
+        for r in self.db.execute("SELECT id FROM cycles WHERE start BETWEEN ? AND ? AND end IS NOT NULL",
+                                 (ts - window, ts + window)).fetchall():
+            got = self.get_cycle(r["id"])
+            if got:
+                out.append((r["id"], got[0], got[1]))
+        return out
+
+    @_locked
+    def set_suggestion(self, cid: int, label: str) -> None:
+        self.db.execute("UPDATE cycles SET label=?, label_src='context' WHERE id=? AND status='new'"
+                        " AND (label IS NULL OR label_src='context')", (label, cid))
+        self.db.commit()
+
+    # --- metered devices ------------------------------------------------------
+    @_locked
+    def save_meter(self, entity: str, sxx: float, sxy: list[float], n: int) -> None:
+        self.db.execute("INSERT OR REPLACE INTO meters VALUES (?,?,?,?,?,?)", (entity, sxx, *sxy, n))
+        self.db.commit()
+
+    @_locked
+    def load_meters(self) -> dict[str, tuple[float, list[float], int]]:
+        return {r["entity"]: (r["sxx"], [r["sxy1"], r["sxy2"], r["sxy3"]], r["n"])
+                for r in self.db.execute("SELECT * FROM meters")}
 
     @_locked
     def prune(self, days: int = 120) -> None:

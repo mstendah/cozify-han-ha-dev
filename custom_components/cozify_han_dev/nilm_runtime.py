@@ -11,6 +11,8 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
@@ -18,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .nilm import Model, NilmEngine, Store
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
+from .nilm.meters import Meters, TrendTracker
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -25,6 +28,14 @@ EVENT_UNKNOWN = f"{DOMAIN}_unknown_appliance"
 EVENT_DETECTED = f"{DOMAIN}_appliance_detected"
 CHARGING_STATES = {"charging", "on", "true"}
 HOLD_S = 300   # a named appliance counts as running this long after its last cycle
+# Sensors that are not real devices of their own (estimates, sums, this meter itself)
+EXCLUDED_PLATFORMS = {
+    "powercalc", "template", "integration", "utility_meter", "statistics", "min_max",
+    "derivative", "filter", "group", "cozify_han", DOMAIN,
+}
+HINT_DOMAINS = {"switch", "fan", "water_heater", "climate"}
+MAX_AUTO_ENTITIES = 400
+NAME_SUFFIXES = (" charging power", " power", " effekt", " teho", " current power")
 
 def _now() -> float:
     return time.time()
@@ -52,6 +63,15 @@ class NilmRuntime:
         self._mask_open: dict[str, float] = {}
         self._mask_spans: list[tuple[float, float]] = []
         self.engine = NilmEngine(store, mask_pred=self._masked, model=model)
+        # Metered devices (EV chargers, plugs) and temperature trends (1.6.0)
+        self.meters = Meters(on_learned=self._save_meter)
+        self._meter_sums = store.load_meters()
+        self.trends = TrendTracker()
+        self._names: dict[str, str] = {}
+        self._kind: dict[str, str] = {}
+        self.engine.namer = self._namer
+        self.engine.hint_name = lambda e: self._names.get(e, e)
+        self.engine.trusted_hints = set(entry.options.get("appliance_context_entities") or [])
         # name earlier unknown cycles that match the user's own signatures
         self.engine.reclassify()
         self.last: dict | None = None
@@ -66,15 +86,26 @@ class NilmRuntime:
         self.on_new_appliance = None   # set by the binary_sensor platform
 
     # --- masking of loads we already know (e.g. EV chargers) --------------
-    def _masked(self, ts: float) -> bool:
+    def _masked(self, ts: float) -> bool | str:
         if self._mask_open and min(self._mask_open.values()) <= ts:
             return True
-        return any(a <= ts <= b for a, b in self._mask_spans[-200:])
+        if any(a <= ts <= b for a, b in self._mask_spans[-200:]):
+            return True
+        # a subtracted device (e.g. an EV charger) changed power: its sensor may lag the HAN
+        return self.meters.changing(ts) or False
+
+    def _namer(self, cyc) -> str | None:
+        return self.meters.match(cyc.start, cyc.total_w)
+
+    def _save_meter(self, m) -> None:
+        self.store.save_meter(m.entity_id, m.sxx, m.sxy, m.n)
 
     @callback
     def _on_mask(self, event) -> None:
         eid = event.data["entity_id"]
         new = event.data.get("new_state")
+        if new is not None and str(new.state).lower() in ("unavailable", "unknown"):
+            return   # chargers drop off the network briefly: keep the current state
         on = new is not None and str(new.state).lower() in CHARGING_STATES
         now = _now()
         if on and eid not in self._mask_open:
@@ -93,6 +124,105 @@ class NilmRuntime:
             return
         self.hass.async_add_executor_job(
             self.store.add_context, _now(), event.data["entity_id"], s_new)
+
+    def _feed(self, ts: float, p: list[float], q):
+        """Executor: learn phase shares, subtract metered devices, run the engine."""
+        self.meters.han_sample(ts, p)
+        return self.engine.feed(ts, self.meters.residual(p), q)
+
+    # --- devices around the house (1.6.0) --------------------------------------
+    def _discover(self) -> list[str]:
+        """Entities to follow automatically: power sensors, switches, climate, temperatures."""
+        opts = self.entry.options
+        exclude_areas = set(opts.get("appliance_exclude_areas") or [])
+        exclude = set(opts.get("appliance_exclude_entities") or []) | set(opts.get("appliance_mask_entities") or [])
+        ents, devs, areas = er.async_get(self.hass), dr.async_get(self.hass), ar.async_get(self.hass)
+        picked: list[str] = []
+        for e in list(ents.entities.values()):
+            if len(picked) >= MAX_AUTO_ENTITIES:
+                break
+            if e.disabled_by or e.entity_id in exclude or e.platform in EXCLUDED_PLATFORMS:
+                continue
+            if e.config_entry_id == self.entry.entry_id:
+                continue
+            dev = devs.async_get(e.device_id) if e.device_id else None
+            area_id = e.area_id or (dev.area_id if dev else None)
+            if area_id in exclude_areas:
+                continue
+            domain = e.entity_id.split(".")[0]
+            dc = e.device_class or e.original_device_class
+            if domain == "sensor" and dc == "power":
+                kind = "power"
+            elif domain == "sensor" and dc == "temperature":
+                kind = "temperature"
+            elif domain in HINT_DOMAINS:
+                kind = "climate" if domain == "climate" else "switch"
+            else:
+                continue
+            area = areas.async_get_area(area_id) if area_id else None
+            state = self.hass.states.get(e.entity_id)
+            friendly = (state.attributes.get("friendly_name") if state else None) or e.name or e.original_name or e.entity_id
+            dev_name = (dev.name_by_user or dev.name) if dev else None
+            if kind == "temperature" and area is not None:
+                name = area.name
+            elif kind == "power":
+                name = dev_name or friendly
+                for suffix in NAME_SUFFIXES:
+                    if name.lower().endswith(suffix):
+                        name = name[: -len(suffix)]
+            else:
+                name = friendly
+            self._names[e.entity_id] = name
+            self._kind[e.entity_id] = kind
+            picked.append(e.entity_id)
+            if kind == "power":
+                sums = self._meter_sums.get(e.entity_id)
+                m = self.meters.add(e.entity_id, name, *(sums or (0.0, None, 0)))
+                if state is not None:
+                    m.watts = self._watts(state) or 0.0
+        return picked
+
+    @staticmethod
+    def _watts(state) -> float | None:
+        value = to_float(state.state)
+        if value is None:
+            return None
+        unit = str(state.attributes.get("unit_of_measurement") or "W").lower()
+        return value * 1000.0 if unit == "kw" else value
+
+    @callback
+    def _on_auto(self, event) -> None:
+        eid = event.data["entity_id"]
+        new, old = event.data.get("new_state"), event.data.get("old_state")
+        if new is None:
+            return
+        kind, now = self._kind.get(eid), _now()
+        if kind == "power":
+            watts = self._watts(new)
+            if watts is None:
+                return
+            self.meters.set_value(eid, now, watts)
+            s_new, s_old = context_state(str(watts)), context_state(str(self._watts(old))) if old else None
+        elif kind == "temperature":
+            value = to_float(new.state)
+            hit = self.trends.add(eid, now, value) if value is not None else None
+            if hit:
+                onset, s = hit
+                self.hass.async_add_executor_job(self._late_hint, eid, onset, s)
+            return
+        elif kind == "climate":
+            s_new = context_state(new.attributes.get("hvac_action") or new.state)
+            s_old = context_state((old.attributes.get("hvac_action") or old.state) if old else None)
+        else:
+            s_new, s_old = context_state(new.state), context_state(old.state if old else None)
+        if s_new is None or s_new == s_old:
+            return
+        self.hass.async_add_executor_job(self.store.add_context, now, eid, s_new)
+
+    def _late_hint(self, eid: str, onset: float, state: str) -> None:
+        self.store.add_context(onset, eid, state)
+        if state == "heating" or state == "cooling":
+            self.engine.late_hint(eid, onset)
 
     # --- named appliances ------------------------------------------------------
     def appliances(self) -> dict[str, str]:
@@ -142,7 +272,7 @@ class NilmRuntime:
             q = [float(r[i]) for i in (1, 2, 3)] if r and len(r) > 3 else None
         except (TypeError, ValueError, IndexError):
             return
-        results = await self.hass.async_add_executor_job(self.engine.feed, _now(), p, q)
+        results = await self.hass.async_add_executor_job(self._feed, _now(), p, q)
         for res in results:
             payload = {
                 "cycle_id": res.cycle_id,
@@ -153,13 +283,16 @@ class NilmRuntime:
                 "score": round(res.score, 2),
                 "alternatives": [{"name": s.name, "score": round(v, 2)} for s, v in res.alternatives],
             }
-            if res.label == "masked":
+            if res.status == "masked":
                 continue
+            if res.source == "context":
+                payload["suggestion"] = res.label
             if res.label and res.status in ("auto", "labelled"):
                 self.seen[res.label] = {"start": res.cycle.start, "end": res.cycle.end or _now(),
                                         "power_w": round(res.cycle.total_w)}
             self.last = payload
-            self.hass.bus.async_fire(EVENT_DETECTED if res.label else EVENT_UNKNOWN, payload)
+            known = res.status in ("auto", "labelled")
+            self.hass.bus.async_fire(EVENT_DETECTED if known else EVENT_UNKNOWN, payload)
         if results or self._energy_day != dt_util.now().date().isoformat():
             await self.hass.async_add_executor_job(self.refresh_energy)
         if results:
@@ -306,7 +439,16 @@ class NilmRuntime:
                 if st is not None and str(st.state).lower() in CHARGING_STATES:
                     self._mask_open[eid] = _now() - 60
         if ctx:
+            for eid in ctx:
+                st = self.hass.states.get(eid)
+                self._names.setdefault(eid, (st.attributes.get("friendly_name") if st else None) or eid)
             self._unsub.append(async_track_state_change_event(self.hass, ctx, self._on_context))
+        if self.entry.options.get("appliance_auto_hints", True):
+            auto = [e for e in self._discover() if e not in ctx]
+            if auto:
+                self._unsub.append(async_track_state_change_event(self.hass, auto, self._on_auto))
+            _LOGGER.info("Appliance learning follows %s devices automatically (%s metered)",
+                         len(auto), len(self.meters.meters))
 
     async def async_stop(self) -> None:
         for u in self._unsub:

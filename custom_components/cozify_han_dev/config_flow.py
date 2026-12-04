@@ -163,5 +163,17 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                     "appliance_context_entities",
                     default=opts.get("appliance_context_entities", [])
                 ): selector.EntitySelector(selector.EntitySelectorConfig(multiple=True)),
+                vol.Optional(
+                    "appliance_auto_hints",
+                    default=opts.get("appliance_auto_hints", True)
+                ): bool,
+                vol.Optional(
+                    "appliance_exclude_areas",
+                    default=opts.get("appliance_exclude_areas", [])
+                ): selector.AreaSelector(selector.AreaSelectorConfig(multiple=True)),
+                vol.Optional(
+                    "appliance_exclude_entities",
+                    default=opts.get("appliance_exclude_entities", [])
+                ): selector.EntitySelector(selector.EntitySelectorConfig(multiple=True)),
             })
         )

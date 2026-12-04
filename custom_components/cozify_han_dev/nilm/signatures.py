@@ -75,7 +75,9 @@ class Library:
     @classmethod
     def load_seed(cls) -> "Library":
         data = json.loads((LIB_DIR / "seed.json").read_text(encoding="utf-8"))
-        return cls([Signature(**s) for s in data["signatures"]])
+        fields = set(Signature.__dataclass_fields__)
+        # "src" and other documentation keys are not part of a signature
+        return cls([Signature(**{k: v for k, v in s.items() if k in fields}) for s in data["signatures"]])
 
     def add(self, sig: Signature) -> None:
         self.sigs = [s for s in self.sigs if s.id != sig.id] + [sig]
