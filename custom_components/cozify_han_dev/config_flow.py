@@ -78,6 +78,10 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                     default=current_interval
                 ): vol.All(vol.Coerce(int), vol.Range(min=5, max=60)),
                 vol.Optional(
+                    "prefer_sse",
+                    default=opts.get("prefer_sse", False)
+                ): bool,
+                vol.Optional(
                     "appliance_learning",
                     default=opts.get("appliance_learning", False)
                 ): bool,

@@ -25,12 +25,16 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import async_timeout
 
 from .const import DOMAIN
+from .stream import HanStream
 
 _LOGGER = logging.getLogger(__name__)
 
 # The HAN price (/prices) only changes at price slot boundaries, so there is
 # no need to poll it as often as the meter readings.
 PRICES_REFRESH_SECONDS = 60
+# Device status (/han), configuration (/configuration) and meter identity
+# (/meter/id) change rarely: read them every 5 minutes, not on every poll.
+SLOW_REFRESH_SECONDS = 300
 
 # Unit shown for the price sensor: the HAN reports prices in minor currency
 # units per kWh (e.g. cents/kWh, öre/kWh).
@@ -87,7 +91,52 @@ async def async_setup_entry(hass, entry, async_add_entities):
             price_cache["data"] = {}
         return price_cache["data"]
 
-    # 2. Cordinator retrieves data from different endpoints
+    # Rarely changing endpoints, refreshed at most every SLOW_REFRESH_SECONDS
+    slow_cache = {"data": {}, "fetched": None}
+
+    async def async_fetch_slow(force_ok_required: bool = False) -> dict:
+        """Return config, status and meter_id, read again only every few minutes.
+
+        If a refresh fails and we have earlier values, keep those: only the meter
+        readings decide whether the HAN counts as unavailable.
+        """
+        last = slow_cache["fetched"]
+        if last is not None and monotonic() - last < SLOW_REFRESH_SECONDS:
+            return slow_cache["data"]
+        have_cache = bool(slow_cache["data"])
+        try:
+            r_conf = await session.get(f"http://{host}/configuration", ssl=False)
+            config = await r_conf.json()
+            r_han = await session.get(f"http://{host}/han", ssl=False)
+            status = await r_han.json()
+        except Exception as err:
+            if have_cache and not force_ok_required:
+                _LOGGER.debug("Status/configuration refresh failed, keeping earlier values: %s", err)
+                slow_cache["fetched"] = monotonic()
+                return slow_cache["data"]
+            raise
+        meter_id = {}
+        try:
+            r_meter_id = await session.get(f"http://{host}/meter/id", ssl=False)
+            if r_meter_id.status == 200:
+                meter_id = await r_meter_id.json()
+        except Exception as err:
+            _LOGGER.debug("Mittarin identity-haku epäonnistui: %s", err)
+        slow_cache["data"] = {"config": config, "status": status, "meter_id": meter_id}
+        slow_cache["fetched"] = monotonic()
+        return slow_cache["data"]
+
+    async def async_extras(_current: dict | None = None) -> dict:
+        """Everything except the meter readings (used by polling and by the live stream)."""
+        out = {}
+        try:
+            out.update(await async_fetch_slow())
+        except Exception as err:
+            _LOGGER.debug("Status/configuration not available: %s", err)
+        out["prices"] = await async_fetch_prices()
+        return out
+
+    # 2. Coordinator: the meter readings on every poll, the rest only when due
     async def async_update_data():
         combined_data = {}
         try:
@@ -95,29 +144,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 # Mittaukset
                 r_meter = await session.get(f"http://{host}/meter", ssl=False)
                 combined_data["realtime"] = await r_meter.json()
-
-                # Konfiguraatio
-                r_conf = await session.get(f"http://{host}/configuration", ssl=False)
-                combined_data["config"] = await r_conf.json()
-
-                # Status
-                r_han = await session.get(f"http://{host}/han", ssl=False)
-                combined_data["status"] = await r_han.json()
-
-                # Sähkömittarin identity (muuttuu harvoin)
-                try:
-                    r_meter_id = await session.get(f"http://{host}/meter/id", ssl=False)
-                    if r_meter_id.status == 200:
-                        combined_data["meter_id"] = await r_meter_id.json()
-                    else:
-                        combined_data["meter_id"] = {}
-                except Exception as err:
-                    _LOGGER.debug("Mittarin identity-haku epäonnistui: %s", err)
-                    combined_data["meter_id"] = {}
-
+                # Konfiguraatio, status ja mittarin identity (välimuistista)
+                combined_data.update(await async_fetch_slow())
                 # Sähkön hinta (spot-hinta kun spot-hinnoittelu on käytössä)
                 combined_data["prices"] = await async_fetch_prices()
-
                 return combined_data
         except Exception as err:
             _LOGGER.error("Datan haku epäonnistui: %s", err)
@@ -206,6 +236,13 @@ async def async_setup_entry(hass, entry, async_add_entities):
         CozifyDiagnosticSensor(coordinator, entry, "Serial Number", device_info_init.get("serial"), device_info_init),
         CozifyDiagnosticSensor(coordinator, entry, "IP Address", host, device_info_init),
     ]
+    # --- Live stream (experimental, opt-in): SSE first, polling as fallback ---
+    if entry.options.get("prefer_sse", False):
+        stream = HanStream(session, host, coordinator, async_extras)
+        entry.async_create_background_task(hass, stream.run(), f"{DOMAIN}_sse_{entry.entry_id}")
+        entry.async_on_unload(stream.stop)
+        sensors.append(CozifyDataSourceSensor(coordinator, entry, stream, device_info_init))
+
     async_add_entities(sensors)
 
     # --- Appliance learning (only when enabled in the options) ---
@@ -531,7 +568,12 @@ class CozifyTimestampSensor(CozifyBaseEntity, SensorEntity):
     def native_value(self):
         ts = self.coordinator.data.get("realtime", {}).get("ts") if self.coordinator.data else None
         try:
-            return dt_util.utc_from_timestamp(float(ts)) if ts else None
+            if not ts:
+                return None
+            ts = float(ts)
+            if ts > 1e11:          # the live stream reports milliseconds
+                ts /= 1000.0
+            return dt_util.utc_from_timestamp(ts)
         except Exception:
             return None
 
@@ -635,3 +677,38 @@ class NilmActiveSensor(_NilmBase):
             {"name": (sig.name if sig and sc >= 0.4 else "unknown"), "power_w": round(abs(ev.total)),
              "since": ev.ts, "confidence": round(sc, 2)}
             for ev, sig, sc in self._est()]}
+
+
+class CozifyDataSourceSensor(CozifyBaseEntity, SensorEntity):
+    """Where the readings come from right now: the live stream (sse) or polling."""
+
+    _attr_should_poll = False
+
+    def __init__(self, coordinator, entry, stream, device_info_data):
+        super().__init__(coordinator, entry, device_info_data)
+        self._stream = stream
+        self._attr_name = "Cozify HAN Dev Data Source"
+        self._attr_unique_id = f"{entry.entry_id}_data_source"
+        self._attr_icon = "mdi:access-point-network"
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        self._attr_device_class = SensorDeviceClass.ENUM
+        self._attr_options = ["sse", "polling"]
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self):
+        return "sse" if self._stream.active else "polling"
+
+    @property
+    def extra_state_attributes(self):
+        last = self._stream.last_message
+        return {
+            "stream_status": self._stream.status,
+            "stream_messages": self._stream.messages,
+            "last_stream_message": dt_util.utc_from_timestamp(last).isoformat() if last else None,
+            "last_error": self._stream.last_error,
+        }
+

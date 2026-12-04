@@ -1,0 +1,37 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Cozify HAN (dev)",
+        "description": "Syötä Cozify HAN -laitteesi IP-osoite. Laite löytyy yleensä osoitteesta 192.168.x.x.",
+        "data": {
+          "host": "IP-osoite"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Yhteyden muodostaminen epäonnistui. Tarkista IP-osoite ja varmista, että laite on verkossa."
+    },
+    "abort": {
+      "already_configured": "Tämä laite on jo määritetty."
+    }
+  },
+  "title": "Cozify HAN (dev)",
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cozify HAN (dev)",
+        "data": {
+          "update_interval": "Update interval (s)",
+          "prefer_sse": "Live stream (SSE) when the HAN supports it, polling as fallback (experimental)",
+          "appliance_learning": "Appliance learning (experimental)",
+          "appliance_mask_entities": "Known loads to mask (e.g. EV charger status)",
+          "appliance_context_entities": "Devices that give hints (switches, plugs, sensors)"
+        },
+        "data_description": {
+          "prefer_sse": "Uses the HAN's server-sent events (GET /sse) for the readings. If the firmware has no /sse or the stream stops, the integration polls as before."
+        }
+      }
+    }
+  }
+}

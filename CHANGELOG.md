@@ -4,6 +4,25 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.3.0 – 2026-12-04
+
+The integration now asks the HAN for much less: device status and settings are read every 5 minutes instead of on every update, so each update is one request instead of four. New experimental option to get the readings as a live stream from HAN firmware that supports it, with normal polling as fallback.
+
+**Do I need to do anything?** No. To try the live stream, go to Settings → Devices & services → Cozify HAN (dev) → Configure and turn on *Live stream (SSE)*. With firmware that does not have it yet, nothing changes: the integration keeps polling and the new *Data Source* sensor shows `polling`.
+
+<details>
+<summary>Technical details</summary>
+
+- `/han`, `/configuration` and `/meter/id` are cached for 5 minutes; `/meter` is read on every update and `/prices` at most once a minute as before. If a refresh of the cached endpoints fails, the earlier values are kept, so only a failing `/meter` makes the sensors unavailable.
+- New option `prefer_sse` (off by default): keeps a `GET /sse` connection open (`text/event-stream`) and feeds `HAN_METER_MESSAGE`, `HAN_STATE_MESSAGE` and `HAN_CONFIGURATION_MESSAGE` to the sensors and appliance learning as they arrive.
+  - Fallback: while messages arrive, the poll is postponed; if the stream stops, polling resumes after one update interval. Reconnects with backoff from 5 s to 5 min. Firmware without `/sse` (HTTP 404) is checked again once an hour.
+  - New diagnostic sensor `Data Source` (`sse` or `polling`) with attributes `stream_status`, `stream_messages`, `last_stream_message` and `last_error`. Only created when the option is on.
+- `Last Update` handles the stream's millisecond timestamps.
+- Option labels added as `translations/en.json`.
+- New tests: caching, SSE parsing, stream feeding the sensors, and fallback to polling on firmware without `/sse`.
+
+</details>
+
 ## 1.2.0 – 2026-12-04
 
 Appliance learning can now learn from the past: it looks through the HAN readings Home Assistant has already recorded (usually about the last 10 days) and finds appliance events, so you have events to name right away instead of waiting for new ones.
