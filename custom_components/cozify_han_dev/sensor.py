@@ -586,7 +586,8 @@ class NilmUnknownSensor(_NilmBase):
         return {"events": [
             {"id": r["id"], "start": r["start"], "end": r["end"],
              "power_w": round(abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"])),
-             "phases": sum(1 for k in ("dp1", "dp2", "dp3") if abs(r[k]) > 0.25 * max(abs(r["dp1"]), abs(r["dp2"]), abs(r["dp3"]), 1))}
+             "phases": sum(1 for k in ("dp1", "dp2", "dp3") if abs(r[k]) > 0.25 * max(abs(r["dp1"]), abs(r["dp2"]), abs(r["dp3"]), 1)),
+             "suggestion": r["label"] if r["label_src"] == "context" else None}
             for r in rows]}
 
 

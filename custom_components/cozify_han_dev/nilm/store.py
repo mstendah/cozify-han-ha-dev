@@ -62,6 +62,12 @@ class Store:
         return cur.lastrowid
 
     @_locked
+    def has_cycle_near(self, start: float, tol: float = 30.0) -> bool:
+        """True if a cycle starting within `tol` seconds is already stored."""
+        return self.db.execute("SELECT 1 FROM cycles WHERE start BETWEEN ? AND ? LIMIT 1",
+                               (start - tol, start + tol)).fetchone() is not None
+
+    @_locked
     def get_cycle(self, cid: int) -> tuple[Cycle, sqlite3.Row] | None:
         r = self.db.execute("SELECT * FROM cycles WHERE id=?", (cid,)).fetchone()
         if not r:
@@ -136,6 +142,18 @@ class Store:
     def add_context(self, ts: float, entity: str, state: str) -> None:
         self.db.execute("INSERT INTO context VALUES (?,?,?)", (ts, entity, state))
         self.db.commit()
+
+    @_locked
+    def add_context_many(self, rows: list[tuple[float, str, str]]) -> int:
+        """Add hint changes from history, skipping ones already stored. Returns how many were added."""
+        added = 0
+        for ts, entity, state in rows:
+            if self.db.execute("SELECT 1 FROM context WHERE entity=? AND ts BETWEEN ? AND ? LIMIT 1",
+                               (entity, ts - 1, ts + 1)).fetchone() is None:
+                self.db.execute("INSERT INTO context VALUES (?,?,?)", (ts, entity, state))
+                added += 1
+        self.db.commit()
+        return added
 
     @_locked
     def context_near(self, ts: float, window: float = 15.0) -> list[sqlite3.Row]:

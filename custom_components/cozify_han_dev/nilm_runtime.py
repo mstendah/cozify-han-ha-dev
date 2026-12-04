@@ -3,13 +3,21 @@ from __future__ import annotations
 
 import logging
 import time
+from collections import Counter
+from datetime import datetime, timedelta
+from functools import partial
 
 import voluptuous as vol
-from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .nilm import Model, NilmEngine, Store
+from .nilm.history import context_changes, context_state, on_spans, resample, to_float
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -27,6 +35,10 @@ SERVICE_LABEL = vol.Schema({
     vol.Optional("category", default="other"): str,
 })
 SERVICE_IGNORE = vol.Schema({vol.Required("cycle_id"): vol.Coerce(int)})
+SERVICE_HISTORY = vol.Schema({
+    vol.Optional("days", default=7): vol.All(vol.Coerce(int), vol.Range(min=1, max=30)),
+    vol.Optional("phase_entities"): vol.All(cv.entity_ids, vol.Length(min=3, max=3)),
+})
 
 
 class NilmRuntime:
@@ -42,6 +54,7 @@ class NilmRuntime:
         self.last: dict | None = None
         self.listeners: list = []     # sensors to refresh
         self._unsub: list = []
+        self._replaying = False
 
     # --- masking of loads we already know (e.g. EV chargers) --------------
     def _masked(self, ts: float) -> bool:
@@ -64,10 +77,13 @@ class NilmRuntime:
     def _on_context(self, event) -> None:
         new = event.data.get("new_state")
         old = event.data.get("old_state")
-        if new is None or (old is not None and old.state == new.state):
+        s_new = context_state(new.state if new is not None else None)
+        s_old = context_state(old.state if old is not None else None)
+        # power sensors count as on/off, so their constant small changes are not hints
+        if s_new is None or s_new == s_old:
             return
         self.hass.async_add_executor_job(
-            self.store.add_context, _now(), event.data["entity_id"], str(new.state))
+            self.store.add_context, _now(), event.data["entity_id"], s_new)
 
     # --- data in ---------------------------------------------------------
     async def async_process(self, data: dict) -> None:
@@ -96,6 +112,135 @@ class NilmRuntime:
         if results:
             for ent in self.listeners:
                 ent.async_write_ha_state()
+
+    # --- learning from recorded history ------------------------------------
+    def _own_entity(self, key: str, idx: int) -> str | None:
+        return er.async_get(self.hass).async_get_entity_id(
+            "sensor", DOMAIN, f"{self.entry.entry_id}_{key}_{idx}")
+
+    async def _async_states(self, start: datetime, end: datetime, entity_ids: list[str]):
+        from homeassistant.components.recorder import get_instance, history
+
+        return await get_instance(self.hass).async_add_executor_job(partial(
+            history.get_significant_states, self.hass, start, end, entity_ids,
+            include_start_time_state=True, significant_changes_only=False,
+            minimal_response=True, no_attributes=True))
+
+    async def async_learn_from_history(self, days: int = 7,
+                                       phase_entities: list[str] | None = None) -> dict:
+        """Replay recorded history through the engine to find past appliance cycles.
+
+        Runs in the background, stores what it finds like live detection does, and
+        fires no events, so no notifications are sent for old cycles.
+        """
+        if self._replaying:
+            raise HomeAssistantError("Learning from history is already running")
+        if phase_entities:
+            power, export, reactive = list(phase_entities), [], []
+        else:
+            power = [self._own_entity("pi", i) for i in (1, 2, 3)]
+            export = [self._own_entity("pe", i) for i in (1, 2, 3)]
+            reactive = [self._own_entity("r", i) for i in (1, 2, 3)]
+            export = export if all(export) else []
+            reactive = reactive if all(reactive) else []
+        if not all(power):
+            raise HomeAssistantError("Could not find the power sensors for L1-L3")
+        mask = list(self.entry.options.get("appliance_mask_entities") or [])
+        ctx = list(self.entry.options.get("appliance_context_entities") or [])
+        step = float(self.entry.options.get("update_interval", 10))
+        end = dt_util.utcnow()
+        start = end - timedelta(days=days)
+        self._replaying = True
+        summary: Counter = Counter()
+        try:
+            # Small entities first: when the EV charged, and when hint devices changed.
+            spans: list[tuple[float, float]] = []
+            if mask or ctx:
+                small = await self._async_states(start, end, mask + ctx)
+                spans, hints = await self.hass.async_add_executor_job(
+                    self._prepare_small, small, mask, ctx, end.timestamp())
+                summary["hints"] = hints
+            engine = await self.hass.async_add_executor_job(self._history_engine, spans)
+            # Power one day at a time, to keep memory low on small machines.
+            chunk_start = start
+            while chunk_start < end:
+                chunk_end = min(chunk_start + timedelta(days=1), end)
+                states = await self._async_states(chunk_start, chunk_end, power + export + reactive)
+                await self.hass.async_add_executor_job(
+                    self._replay_chunk, engine, states, power, export, reactive,
+                    chunk_start.timestamp(), chunk_end.timestamp(), step, summary)
+                chunk_start = chunk_end
+        finally:
+            self._replaying = False
+        for ent in self.listeners:
+            ent.async_write_ha_state()
+        result = {
+            "days": days,
+            "from": start.isoformat(),
+            "to": end.isoformat(),
+            "cycles_found": summary["cycles"],
+            "unknown": summary["new"],
+            "with_suggestion": summary["suggested"],
+            "recognised": summary["auto"],
+            "masked": summary["masked"],
+            "already_known": summary["duplicates"],
+            "hint_changes": summary["hints"],
+        }
+        _LOGGER.info("Learned from history: %s", result)
+        return result
+
+    @staticmethod
+    def _points(items) -> list[tuple[float, str]]:
+        out = []
+        for it in items or []:
+            if isinstance(it, dict):
+                state, lc = it.get("state"), it.get("last_changed")
+                if isinstance(lc, (int, float)):
+                    ts = float(lc)
+                else:
+                    parsed = dt_util.parse_datetime(str(lc)) if lc is not None else None
+                    if parsed is None:
+                        continue
+                    ts = parsed.timestamp()
+            else:
+                state, ts = it.state, it.last_changed.timestamp()
+            out.append((ts, state))
+        return out
+
+    def _prepare_small(self, states, mask, ctx, end_ts):
+        spans: list[tuple[float, float]] = []
+        for eid in mask:
+            spans += on_spans(self._points(states.get(eid)), CHARGING_STATES, end_ts)
+        rows = []
+        for eid in ctx:
+            rows += [(ts, eid, s) for ts, s in context_changes(self._points(states.get(eid)))]
+        added = self.store.add_context_many(rows) if rows else 0
+        return spans, added
+
+    def _history_engine(self, spans):
+        engine = NilmEngine(self.store, library=self.engine.library,
+                            mask_pred=lambda ts: any(a <= ts <= b for a, b in spans),
+                            model=self.engine.model)
+        engine.skip_existing = True
+        return engine
+
+    def _replay_chunk(self, engine, states, power, export, reactive, start, end, step, summary):
+        def series(eid):
+            return [(ts, to_float(s)) for ts, s in self._points(states.get(eid))]
+
+        found = 0
+        for ts, p, q in resample([series(e) for e in power], start, end, step,
+                                 [series(e) for e in export] or None,
+                                 [series(e) for e in reactive] or None):
+            summary["samples"] += 1
+            for res in engine.feed(ts, p, q):
+                found += 1
+                summary[res.status] += 1
+                if res.source == "context":
+                    summary["suggested"] += 1
+        summary["cycles"] += found
+        # cycles not stored again because live detection or an earlier run already has them
+        summary["duplicates"] = engine.skipped
 
     # --- lifecycle -----------------------------------------------------
     def start(self) -> None:
@@ -155,7 +300,14 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
         for ent in rt.listeners:
             ent.async_write_ha_state()
 
+    async def _history(call: ServiceCall) -> ServiceResponse:
+        return await rt.async_learn_from_history(
+            call.data["days"], call.data.get("phase_entities"))
+
     if not hass.services.has_service(DOMAIN, "label_cycle"):
         hass.services.async_register(DOMAIN, "label_cycle", _label, SERVICE_LABEL)
         hass.services.async_register(DOMAIN, "ignore_cycle", _ignore, SERVICE_IGNORE)
+    if not hass.services.has_service(DOMAIN, "learn_from_history"):
+        hass.services.async_register(DOMAIN, "learn_from_history", _history, SERVICE_HISTORY,
+                                     supports_response=SupportsResponse.OPTIONAL)
     return rt

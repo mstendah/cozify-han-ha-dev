@@ -38,3 +38,31 @@ ignore_cycle:
           min: 1
           max: 100000000
           mode: box
+learn_from_history:
+  name: Learn from history
+  description: >-
+    Look through the HAN readings Home Assistant has recorded and find past appliance
+    events, so you can name them right away instead of waiting for new ones. Runs in
+    the background and sends no notifications. Events already found are not added twice.
+  fields:
+    days:
+      name: Days
+      description: How many days back to look. Home Assistant usually keeps detailed history for about 10 days.
+      required: false
+      default: 7
+      selector:
+        number:
+          min: 1
+          max: 30
+          unit_of_measurement: days
+    phase_entities:
+      name: Power sensors L1-L3
+      description: >-
+        Optional. Three power sensors (L1, L2, L3 in that order) to read instead of this
+        integration's own, for example the official Cozify HAN integration's if it has longer history.
+      required: false
+      selector:
+        entity:
+          multiple: true
+          domain: sensor
+          device_class: power

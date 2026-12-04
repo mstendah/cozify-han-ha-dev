@@ -27,6 +27,8 @@ class Result:
     score: float
     label: str | None
     alternatives: list[tuple[Signature, float]]
+    status: str = "new"            # new / auto / masked
+    source: str | None = None      # where the label came from (auto:seed, auto:personal, auto:model, context)
 
 
 class NilmEngine:
@@ -38,6 +40,8 @@ class NilmEngine:
         self.open: list[Event] = []
         self.model = model
         self.mask_pred = mask_pred          # callable(ts) -> bool, true while a known load runs (EV)
+        self.skip_existing = False          # history replay: do not store a cycle twice
+        self.skipped = 0                    # cycles not stored because they already were
         self.refresh_personal()
 
     def refresh_personal(self) -> None:
@@ -88,10 +92,13 @@ class NilmEngine:
                     return self._close(Cycle(merged.ts, ev.ts, merged.dp, merged.dq, merged.rise_s))
         return None   # off-step without a known start (e.g. before start-up)
 
-    def _close(self, cyc: Cycle) -> Result:
+    def _close(self, cyc: Cycle) -> Result | None:
+        if self.skip_existing and self.store.has_cycle_near(cyc.start):
+            self.skipped += 1
+            return None
         if self.mask_pred and self.mask_pred(cyc.start):
             cid = self.store.add_cycle(cyc, status="masked")
-            return Result(cid, cyc, None, 0.0, "masked", [])
+            return Result(cid, cyc, None, 0.0, "masked", [], "masked")
         ctx = self.store.context_near(cyc.start)
         top = self.library.match(cyc)
         sig, sc = (top[0] if top else (None, 0.0))
@@ -112,7 +119,7 @@ class NilmEngine:
             # a device that changed state right when this started is a strong hint
             label, src, status = ctx[0]["entity"], "context", "new"
         cid = self.store.add_cycle(cyc, sig.id if sig else None, sc, label, src, status)
-        return Result(cid, cyc, sig, sc, label, top)
+        return Result(cid, cyc, sig, sc, label, top, status, src)
 
     # ------------------------------------------------------------------
     def active_estimates(self) -> list[tuple[Event, Signature | None, float]]:

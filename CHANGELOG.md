@@ -4,17 +4,23 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
-## 1.1.1 – 2026-12-04
+## 1.2.0 – 2026-12-04
 
-Fixes a warning in the Home Assistant log when appliance learning is on: the integration read its built-in appliance list in a way that could briefly slow down Home Assistant at startup.
+Appliance learning can now learn from the past: it looks through the HAN readings Home Assistant has already recorded (usually about the last 10 days) and finds appliance events, so you have events to name right away instead of waiting for new ones.
 
-**Do I need to do anything?** No. Update and restart Home Assistant. Nothing changes if appliance learning is off.
+**Do I need to do anything?** No. If you use appliance learning and want to try it, run the action *Cozify HAN (dev): Learn from history* (`cozify_han_dev.learn_from_history`) from Developer tools → Actions. It sends no notifications for old events. See [the appliance learning guide](https://github.com/mstendah/cozify-han-ha-dev/blob/main/docs/APPLIANCE_LEARNING.md#learn-from-history).
 
 <details>
 <summary>Technical details</summary>
 
-- The appliance learning engine (built-in signature library and the local database) is now created in an executor thread instead of on the event loop. This removes the "Detected blocking call to read_text ... seed.json" warning.
-- New test checks that the library is never loaded on the event loop.
+- New service `cozify_han_dev.learn_from_history` (`days` 1–30, default 7; optional `phase_entities` for three other L1–L3 power sensors). It reads the recorder history one day at a time, resamples it to the update interval and replays it through a separate engine. Returns a summary as the service response.
+- EV charging in the past is masked from the history of the masked entities. Hint devices are matched against their history.
+- Cycles already stored (from live detection or an earlier run) are skipped, so running it again adds nothing twice.
+- Power sensors used as hint devices now count as on (10 W or more) or off, both live and from history. Before, every small change of a power sensor was stored as a hint.
+- The `Unknown Appliance Events` sensor lists a `suggestion` for each event that a hint device matched.
+- Fix: the appliance learning engine (built-in signature library and local database) is created in an executor thread instead of on the event loop. This removes the "Detected blocking call to read_text ... seed.json" warning at startup.
+- `manifest.json` lists `recorder` in `after_dependencies`.
+- New tests: resampling, masking and hint helpers, duplicate handling, the full service with Home Assistant's recorder, and that the library is not loaded on the event loop.
 
 </details>
 

@@ -9,7 +9,7 @@ Settings -> Devices & services -> Cozify HAN (dev) -> Configure:
 
 - **Appliance learning**: on/off.
 - **Known loads to mask** (optional): entities that are "on"/"charging" while a known big load runs, for example the EV charger status. Events during that time are ignored so they do not pollute the learning.
-- **Devices that give hints** (optional): switches, plugs, lights or sensors. If one changes state when an event starts, the event is labelled with that device.
+- **Devices that give hints** (optional): switches, plugs, lights or sensors. If one changes state when an event starts, the event gets that device as a suggestion. Power sensors count as on (10 W or more) or off, so their small changes are not hints.
 
 ## What you get
 
@@ -18,6 +18,25 @@ Settings -> Devices & services -> Cozify HAN (dev) -> Configure:
 - `sensor.cozify_han_dev_active_appliances`: what seems to be running right now (guess from the start step only).
 - Bus events `cozify_han_dev_unknown_appliance` and `cozify_han_dev_appliance_detected` for automations (for example a phone notification with "what was this?").
 - Services `cozify_han_dev.label_cycle` (teach the name) and `cozify_han_dev.ignore_cycle`.
+- Service `cozify_han_dev.learn_from_history` (see below).
+
+## Learn from history
+
+You do not have to wait for new events. `cozify_han_dev.learn_from_history` looks through the HAN readings Home Assistant has already recorded and finds past appliance events:
+
+```yaml
+action: cozify_han_dev.learn_from_history
+data:
+  days: 7
+```
+
+- Home Assistant keeps detailed history for about 10 days by default (`purge_keep_days` in the recorder), so that is how far back it can look. Long-term statistics (5-minute and hourly averages) are too coarse to see appliances switching.
+- The readings are replayed through the same detection as live data, one day at a time, in the background. It sends **no** events or notifications for old cycles.
+- EV charging is masked using the history of the masked entities, and hint devices are matched using their history, so a past event can get a suggestion such as "switch.garage_heater".
+- Events that are already stored (from live detection or an earlier run) are not added twice, so it is safe to run it again.
+- The service returns a summary (cycles found, unknown, with suggestion, recognised, masked, already known).
+- Optional `phase_entities`: three power sensors (L1, L2, L3) to read instead of this integration's own, for example the official Cozify HAN integration's if it has longer history.
+- Gaps where the HAN was unavailable are skipped. A cycle that spans a gap can be missed.
 
 ## How it works
 
