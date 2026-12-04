@@ -4,6 +4,20 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.1.1 – 2026-12-04
+
+Fixes a warning in the Home Assistant log when appliance learning is on: the integration read its built-in appliance list in a way that could briefly slow down Home Assistant at startup.
+
+**Do I need to do anything?** No. Update and restart Home Assistant. Nothing changes if appliance learning is off.
+
+<details>
+<summary>Technical details</summary>
+
+- The appliance learning engine (built-in signature library and the local database) is now created in an executor thread instead of on the event loop. This removes the "Detected blocking call to read_text ... seed.json" warning.
+- New test checks that the library is never loaded on the event loop.
+
+</details>
+
 ## 1.1.0 – 2026-12-04
 
 The integration can now learn to recognise your appliances (washing machine, oven, heaters and so on) from the HAN readings. The feature is experimental and **off by default**.

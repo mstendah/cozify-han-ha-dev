@@ -139,7 +139,8 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
     path = hass.config.path(f".storage/{DOMAIN}_appliances.db")
     store = await hass.async_add_executor_job(Store, path)
     model = await hass.async_add_executor_job(_load_model, hass.config.path(MODEL_FILE))
-    rt = NilmRuntime(hass, entry, store, model)
+    # Building the engine reads the seed library and the local database: keep it off the event loop.
+    rt = await hass.async_add_executor_job(NilmRuntime, hass, entry, store, model)
     rt.start()
     hass.data.setdefault(DOMAIN, {})[f"nilm_{entry.entry_id}"] = rt
 

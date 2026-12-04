@@ -79,3 +79,27 @@ async def test_charging_entity_masks_the_event(hass, mock_han, tmp_path):
     unknown = async_capture_events(hass, EVENT_UNKNOWN)
     await _feed(hass, entry, [(30, (200, 100, 100)), (90, (200, 100, 740)), (30, (200, 100, 100))])
     assert unknown == []
+
+
+
+async def test_setup_does_not_block_the_event_loop(hass, mock_han, tmp_path):
+    """Loading the seed library and the database must run in an executor (1.1.1)."""
+    import asyncio
+
+    from custom_components.cozify_han_dev.nilm.signatures import Library
+
+    mock_han()
+    calls = []
+    original = Library.load_seed.__func__
+
+    def tracking(cls):
+        try:
+            asyncio.get_running_loop()
+            calls.append("event loop")
+        except RuntimeError:
+            calls.append("executor")
+        return original(cls)
+
+    with patch.object(Library, "load_seed", classmethod(tracking)):
+        await _setup(hass, {"appliance_learning": True}, tmp_path)
+    assert calls == ["executor"]
