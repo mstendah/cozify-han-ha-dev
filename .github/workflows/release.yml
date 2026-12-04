@@ -1,20 +1,48 @@
 ---
 name: "Release"
 
-# Push a tag like v1.1.0 to publish a GitHub release.
-# The release notes are taken from the matching "## 1.1.0 – ..." section in CHANGELOG.md,
-# so HACS shows the version number and the notes instead of a commit id.
-# The release is only published if the tests pass.
+# Publishes a GitHub release when the version in manifest.json has no release yet.
+# To release: bump "version" in manifest.json, add a "## X.Y.Z – YYYY-MM-DD" section
+# to CHANGELOG.md and push to main. This workflow then runs the tests, creates the
+# tag vX.Y.Z and the release with the matching CHANGELOG section as notes, so HACS
+# shows the version number and the notes instead of a commit id.
 
 on:
   push:
-    tags: ["v*"]
+    branches: ["main"]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  check:
+    runs-on: "ubuntu-latest"
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      needed: ${{ steps.version.outputs.needed }}
+    steps:
+      - name: "Check out code"
+        uses: "actions/checkout@v6"
+
+      - name: "Is there a release for this version?"
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c "import json;print(json.load(open('custom_components/cozify_han_dev/manifest.json'))['version'])")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "v$version is already released."
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "v$version has no release yet."
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
   pytest:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
     runs-on: "ubuntu-latest"
     steps:
       - name: "Check out code"
@@ -31,22 +59,23 @@ jobs:
         run: python -m pytest -q
 
   release:
-    needs: pytest
+    needs: [check, pytest]
+    if: needs.check.outputs.needed == 'true'
     runs-on: "ubuntu-latest"
     steps:
       - name: "Check out code"
         uses: "actions/checkout@v6"
 
-      - name: "Check version and extract release notes"
+      - name: "Extract release notes"
         run: |
-          python3 tools/release_notes.py "${GITHUB_REF_NAME#v}" > release_notes.md
+          python3 tools/release_notes.py "${{ needs.check.outputs.version }}" > release_notes.md
           cat release_notes.md
 
       - name: "Publish release"
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --title "$GITHUB_REF_NAME" \
-            --notes-file release_notes.md \
-            --verify-tag
+          gh release create "v${{ needs.check.outputs.version }}" \
+            --target "$GITHUB_SHA" \
+            --title "v${{ needs.check.outputs.version }}" \
+            --notes-file release_notes.md
