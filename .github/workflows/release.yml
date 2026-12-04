@@ -1,0 +1,52 @@
+---
+name: "Release"
+
+# Push a tag like v1.1.0 to publish a GitHub release.
+# The release notes are taken from the matching "## 1.1.0 – ..." section in CHANGELOG.md,
+# so HACS shows the version number and the notes instead of a commit id.
+# The release is only published if the tests pass.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  pytest:
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: "Check out code"
+        uses: "actions/checkout@v6"
+      - name: "Set up Python"
+        uses: "actions/setup-python@v6"
+        with:
+          python-version: "3.13"
+          cache: "pip"
+          cache-dependency-path: "requirements_test.txt"
+      - name: "Install test dependencies"
+        run: python -m pip install -r requirements_test.txt
+      - name: "Run tests"
+        run: python -m pytest -q
+
+  release:
+    needs: pytest
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: "Check out code"
+        uses: "actions/checkout@v6"
+
+      - name: "Check version and extract release notes"
+        run: |
+          python3 tools/release_notes.py "${GITHUB_REF_NAME#v}" > release_notes.md
+          cat release_notes.md
+
+      - name: "Publish release"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file release_notes.md \
+            --verify-tag

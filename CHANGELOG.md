@@ -1,54 +1,66 @@
 # Release notes
 
-This is the development copy of the [official Cozify HAN integration](https://github.com/cozify/han-home-assistant). It is based on the official code at commit `0d27a23` (version 1.0.14).
+This is the development copy of the [official Cozify HAN integration](https://github.com/cozify/han-home-assistant), based on the official version 1.0.14 (commit `0d27a23`). It has its own version numbers: 1.1.x adds features on top of the official 1.0.14.
 
-## 1.0.14-dev.3 (unreleased)
+Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
-### New (experimental, off by default)
+## 1.1.0 – 2026-12-04
 
-- **Appliance learning**: detects when appliances start and stop from the HAN readings and learns their signatures. Enable it in the integration options. See [docs/APPLIANCE_LEARNING.md](docs/APPLIANCE_LEARNING.md).
-  - New sensors: `Unknown Appliance Events`, `Last Appliance Event`, `Active Appliances`.
-  - New services: `cozify_han_dev.label_cycle` and `cozify_han_dev.ignore_cycle`.
-  - New bus events: `cozify_han_dev_unknown_appliance` and `cozify_han_dev_appliance_detected`.
-  - Options: mask known loads (for example EV charger status) and hint devices (switches, plugs, sensors).
-  - Everything is processed and stored locally. Nothing is sent anywhere.
-  - Optional trained model (`cozify_han_dev_appliance_model.json` in the config folder), with `tools/train.py` and `tools/export_cycles.py` for training on a computer.
-  - Existing sensors are unchanged. With the option off nothing new is created.
+The integration can now learn to recognise your appliances (washing machine, oven, heaters and so on) from the HAN readings. The feature is experimental and **off by default**.
 
-## 1.0.14-dev.2 (2026-11-06)
+**Do I need to do anything?** No. Everything works as before. If you want to try it, go to Settings → Devices & services → Cozify HAN (dev) → Configure and turn on *Appliance learning*. Read [the appliance learning guide](https://github.com/mstendah/cozify-han-ha-dev/blob/main/docs/APPLIANCE_LEARNING.md) first.
 
-### Changed
+All data is processed and stored on your Home Assistant. Nothing is sent anywhere.
 
-- Version bumped to `1.0.14-dev.2` in `manifest.json` (it previously said `1.0.14-dev` while the release notes said `1.0.14-dev.1`). No functional changes to the sensors compared to `1.0.14-dev.1`.
+<details>
+<summary>Technical details</summary>
 
-### Documentation
+- New sensors (only created when the option is on): `Unknown Appliance Events`, `Last Appliance Event`, `Active Appliances`.
+- New services: `cozify_han_dev.label_cycle` (name an appliance) and `cozify_han_dev.ignore_cycle`.
+- New events for automations: `cozify_han_dev_unknown_appliance` and `cozify_han_dev_appliance_detected`.
+- Options: mask known loads (for example an EV charger's status entity) and use other devices (switches, plugs, sensors) as hints.
+- Optional trained model: put `cozify_han_dev_appliance_model.json` in the config folder. Train it on a computer with `tools/export_cycles.py` and `tools/train.py`. The model is only used when it is at least 60 % sure.
+- Known limits: loads under about 80 W cannot be told apart; three-phase loads that switch off one phase at a time can show up as several events; thermostat-controlled heaters create many short events.
+- Version numbering changed from `1.0.14-dev.N` to plain `1.1.x`. Releases are now published on GitHub, so HACS shows the version number and these notes instead of a commit id.
+- Tests now run on GitHub for every change, and a release is only published when they pass.
+- This version was previously available from `main` as `1.0.14-dev.3`. If you have that installed, the code is the same.
 
-- README rewritten for the dev copy: HACS custom repository and manual installation instructions, setup as "Cozify HAN (dev)", entity ids with the `dev` prefix, and updated badges (no more links to the official project's release and HACS Default badges).
-- README notes that the blueprints are copies from the official repository and only list entities of the official integration (`cozify_han`).
+</details>
+
+## 1.0.2 – 2026-11-06
+
+Documentation update and a fix to the version number. No changes to the sensors.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- Previously called `1.0.14-dev.2`.
+- `manifest.json` previously said `1.0.14-dev` while the release notes said `1.0.14-dev.1`.
+- README rewritten for the dev copy: installation as a HACS custom repository or manually, setup as "Cozify HAN (dev)", entity ids with the `dev` prefix and badges for this repository.
+- The blueprints are copies from the official repository and only refer to the official integration (`cozify_han`).
 - Release notes added as `CHANGELOG.md`.
-- README shows the current dev version.
 
-## 1.0.14-dev.1 (2026-11-06)
+</details>
 
-### New
+## 1.0.1 – 2026-11-06
 
-- **Current electricity price sensor**: `sensor.cozify_han_dev_current_electricity_price` shows the price currently active on the HAN, read from the HAN `/prices` endpoint. With spot pricing enabled on the HAN this is the current spot price, otherwise the fixed price.
-  - The unit follows the currency reported by the HAN (c/kWh for EUR, öre/kWh for SEK, and so on).
-  - Attribute `prices`: all price slots known to the HAN as `[[start_timestamp_ms, price], ...]`. The list is excluded from the recorder.
-  - Attribute `currency`: the currency reported by the HAN.
-  - Attribute `spot_pricing`: whether spot pricing is enabled on the HAN. Only present if the HAN reports it in `/configuration` (key `s`).
-  - The price is read from the HAN at most once per minute.
-  - The sensor is `unknown` when the HAN has no current price, or when the firmware does not provide `/prices`. All other sensors keep working in that case.
+New sensor that shows the electricity price currently active on your Cozify HAN, the spot price if spot pricing is on. The dev integration can now be installed next to the official one.
 
-### Changed
+**Do I need to do anything?** Add the integration from Settings → Devices & services → Add integration → "Cozify HAN (dev)". The official and the dev integration both poll the HAN, so remove one of them when you are done testing.
 
-- **Separate integration**: the integration now uses its own domain and directory, `cozify_han_dev`, so it can be installed next to the official `cozify_han` (HACS does not allow installing into a directory owned by another repository).
-  - Integration name: "Cozify HAN (dev)". The device name gets the suffix "(dev)".
-  - Entity names are prefixed `Cozify HAN Dev` and entity ids are `sensor.cozify_han_dev_*`, so they do not collide with the official integration's entities.
-  - Add it from Settings -> Devices & services -> Add integration -> "Cozify HAN (dev)".
+<details>
+<summary>Technical details</summary>
 
-### Notes
-
-- The official and the dev integration both poll the HAN. Remove one of them when you are done testing.
-- The blueprints are unchanged copies from the official repository and refer to the official integration.
+- Previously called `1.0.14-dev.1`.
+- `sensor.cozify_han_dev_current_electricity_price`, read from the HAN `/prices` endpoint at most once per minute.
+  - The unit follows the currency reported by the HAN (c/kWh for EUR, öre/kWh for SEK and so on).
+  - Attributes: `prices` (all known price slots as `[[start_timestamp_ms, price], ...]`, excluded from the recorder), `currency`, and `spot_pricing` if the HAN reports it in `/configuration` (key `s`).
+  - The sensor is `unknown` when the HAN has no current price or the firmware has no `/prices`. All other sensors keep working.
+- Own domain and directory `cozify_han_dev`, since HACS does not allow installing into a directory owned by another repository.
+  - Integration name "Cozify HAN (dev)", device name with the suffix "(dev)".
+  - Entity names prefixed `Cozify HAN Dev`, entity ids `sensor.cozify_han_dev_*`.
 - Tests (pytest-homeassistant-custom-component) cover the price sensor: current price, null price, currency units, missing `/prices` endpoint and request throttling.
+
+</details>
