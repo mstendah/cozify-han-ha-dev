@@ -103,3 +103,15 @@ async def test_setup_does_not_block_the_event_loop(hass, mock_han, tmp_path):
     with patch.object(Library, "load_seed", classmethod(tracking)):
         await _setup(hass, {"appliance_learning": True}, tmp_path)
     assert calls == ["executor"]
+
+
+async def test_services_still_work_after_reload(hass, mock_han, tmp_path):
+    """Changing options reloads the entry; the services must use the new runtime (1.3.1)."""
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    # would raise "Cannot operate on a closed database" with the old runtime
+    await hass.services.async_call(DOMAIN, "ignore_cycle", {"cycle_id": 1}, blocking=True)
+    await hass.services.async_call(
+        DOMAIN, "label_cycle", {"cycle_id": 1, "name": "Kettle", "category": "kitchen"}, blocking=True)

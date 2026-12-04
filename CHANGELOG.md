@@ -4,6 +4,20 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.3.1 – 2026-12-04
+
+Fixes the appliance learning actions (*Learn from history*, *Label cycle*, *Ignore cycle*) failing with "Cannot operate on a closed database" after the integration's options had been changed.
+
+**Do I need to do anything?** Update and restart Home Assistant if you use appliance learning.
+
+<details>
+<summary>Technical details</summary>
+
+- The services are registered once, but the learning runtime is replaced when the config entry reloads (an options change reloads it). The services kept a reference to the first runtime, whose database had been closed. They now look up the current runtime when called.
+- New test: the services work after a reload.
+
+</details>
+
 ## 1.3.0 – 2026-12-04
 
 The integration now asks the HAN for much less: device status and settings are read every 5 minutes instead of on every update, so each update is one request instead of four. New experimental option to get the readings as a live stream from HAN firmware that supports it, with normal polling as fallback.

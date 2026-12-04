@@ -289,19 +289,29 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
     rt.start()
     hass.data.setdefault(DOMAIN, {})[f"nilm_{entry.entry_id}"] = rt
 
+    # The services are registered once but the runtime is replaced every time the
+    # entry reloads (e.g. after changing options), so look it up at call time.
+    def _runtime() -> NilmRuntime:
+        runtimes = [v for k, v in hass.data.get(DOMAIN, {}).items() if k.startswith("nilm_")]
+        if not runtimes:
+            raise HomeAssistantError("Appliance learning is not turned on")
+        return runtimes[-1]
+
     async def _label(call: ServiceCall) -> None:
+        cur = _runtime()
         await hass.async_add_executor_job(
-            rt.engine.label, call.data["cycle_id"], call.data["name"], call.data["category"])
-        for ent in rt.listeners:
+            cur.engine.label, call.data["cycle_id"], call.data["name"], call.data["category"])
+        for ent in cur.listeners:
             ent.async_write_ha_state()
 
     async def _ignore(call: ServiceCall) -> None:
-        await hass.async_add_executor_job(store.ignore, call.data["cycle_id"])
-        for ent in rt.listeners:
+        cur = _runtime()
+        await hass.async_add_executor_job(cur.store.ignore, call.data["cycle_id"])
+        for ent in cur.listeners:
             ent.async_write_ha_state()
 
     async def _history(call: ServiceCall) -> ServiceResponse:
-        return await rt.async_learn_from_history(
+        return await _runtime().async_learn_from_history(
             call.data["days"], call.data.get("phase_entities"))
 
     if not hass.services.has_service(DOMAIN, "label_cycle"):
