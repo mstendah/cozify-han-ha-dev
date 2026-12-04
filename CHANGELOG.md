@@ -4,6 +4,26 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.4.0 – 2026-12-04
+
+Home Assistant now finds the Cozify HAN on your network by itself: it shows up under *Discovered* and is added with one tap, without typing an IP address. If the HAN gets a new IP address, the integration follows it automatically.
+
+**Do I need to do anything?** No. An existing setup is recognised and keeps working. From now on, a changed IP address no longer stops the integration.
+
+<details>
+<summary>Technical details</summary>
+
+- Discovery over mDNS (`_http._tcp.local.`, name `cozify-han-*`) and DHCP (host name `cozify-han-*`).
+- Each HAN is identified by its serial number from `/han` (MAC address as fallback), used as the config entry's unique id. A rediscovered HAN with a new address updates the entry's host and reloads it.
+- Entries made before 1.4.0 get the serial as unique id at the next start, and discovery recognises them by address, so they are not offered again.
+- Adding by IP address now checks that the address answers like a Cozify HAN, and shows "cannot connect" otherwise.
+- Translations: English, Finnish and Swedish for setup and options.
+- The integration reloads only when its options change, not on other updates of its config entry (such as getting a unique id).
+- Removed a duplicate, unused options flow class. The default update interval shown in the options is 5 s, which is what the integration already used.
+- New tests for the config flow: manual setup, connection error, mDNS and DHCP discovery, changed IP address and entries from before 1.4.0.
+
+</details>
+
 ## 1.3.1 – 2026-12-04
 
 Fixes the appliance learning actions (*Learn from history*, *Label cycle*, *Ignore cycle*) failing with "Cannot operate on a closed database" after the integration's options had been changed.

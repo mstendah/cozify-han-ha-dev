@@ -1,16 +1,42 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
-        "title": "Cozify HAN (dev) -asetukset",
-        "description": "Määritä sähkömittarin lukija.",
+        "title": "Cozify HAN (dev)",
+        "description": "Syötä Cozify HAN -laitteesi IP-osoite. Yleensä tätä ei tarvita: Home Assistant löytää laitteen verkosta itse.",
         "data": {
-          "host": "Laitteen IP-osoite"
+          "host": "IP-osoite"
         }
+      },
+      "discovery_confirm": {
+        "title": "Cozify HAN (dev)",
+        "description": "Löytyi {name} osoitteesta {host}. Lisätäänkö?"
       }
     },
     "error": {
-      "cannot_connect": "Yhteysvirhe: laitteeseen ei saada yhteyttä."
+      "cannot_connect": "Yhteyden muodostaminen epäonnistui. Tarkista IP-osoite ja varmista, että laite on verkossa."
+    },
+    "abort": {
+      "already_configured": "Tämä laite on jo määritetty.",
+      "cannot_connect": "Cozify HAN löytyi, mutta siihen ei saatu yhteyttä."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cozify HAN (dev)",
+        "data": {
+          "update_interval": "Päivitysväli (s)",
+          "prefer_sse": "Reaaliaikainen tietovirta (SSE), kun laite tukee sitä, muuten kysely (kokeellinen)",
+          "appliance_learning": "Laitteiden tunnistus (kokeellinen)",
+          "appliance_mask_entities": "Peitettävät tunnetut kuormat (esim. latauslaitteen tila)",
+          "appliance_context_entities": "Vihjeitä antavat laitteet (kytkimet, pistorasiat, anturit)"
+        },
+        "data_description": {
+          "prefer_sse": "Lukee mittaukset laitteen Server-Sent Events -virrasta (GET /sse). Jos laiteohjelmistossa ei ole /sse-päätettä tai virta katkeaa, integraatio jatkaa kyselyllä kuten ennenkin."
+        }
+      }
     }
   }
 }

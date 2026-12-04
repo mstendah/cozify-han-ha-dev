@@ -1,0 +1,42 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Cozify HAN (dev)",
+        "description": "Ange IP-adressen till din Cozify HAN. Oftast behövs det inte: Home Assistant hittar mätaren i nätverket själv.",
+        "data": {
+          "host": "IP-adress"
+        }
+      },
+      "discovery_confirm": {
+        "title": "Cozify HAN (dev)",
+        "description": "Hittade {name} på {host}. Vill du lägga till den?"
+      }
+    },
+    "error": {
+      "cannot_connect": "Kunde inte ansluta. Kontrollera IP-adressen och att mätaren är i nätverket."
+    },
+    "abort": {
+      "already_configured": "Den här mätaren är redan tillagd.",
+      "cannot_connect": "Hittade en Cozify HAN men kunde inte ansluta till den."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cozify HAN (dev)",
+        "data": {
+          "update_interval": "Uppdateringsintervall (s)",
+          "prefer_sse": "Liveström (SSE) när mätaren stöder det, annars polling (experimentellt)",
+          "appliance_learning": "Appinlärning (experimentell)",
+          "appliance_mask_entities": "Kända laster att maska (t.ex. laddarens status)",
+          "appliance_context_entities": "Enheter som ger ledtrådar (brytare, uttag, sensorer)"
+        },
+        "data_description": {
+          "prefer_sse": "Läser mätvärdena från mätarens Server-Sent Events (GET /sse). Om firmwaren saknar /sse eller strömmen stannar pollar integrationen som förut."
+        }
+      }
+    }
+  }
+}

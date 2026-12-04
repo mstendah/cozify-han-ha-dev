@@ -1,22 +1,27 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Cozify HAN (dev)",
-        "description": "Syötä Cozify HAN -laitteesi IP-osoite. Laite löytyy yleensä osoitteesta 192.168.x.x.",
+        "description": "Enter the IP address of your Cozify HAN. Usually you do not need to: Home Assistant finds the HAN on your network by itself.",
         "data": {
-          "host": "IP-osoite"
+          "host": "IP address"
         }
+      },
+      "discovery_confirm": {
+        "title": "Cozify HAN (dev)",
+        "description": "Found {name} at {host}. Add it?"
       }
     },
     "error": {
-      "cannot_connect": "Yhteyden muodostaminen epäonnistui. Tarkista IP-osoite ja varmista, että laite on verkossa."
+      "cannot_connect": "Could not connect. Check the IP address and that the HAN is on the network."
     },
     "abort": {
-      "already_configured": "Tämä laite on jo määritetty."
+      "already_configured": "This HAN is already set up.",
+      "cannot_connect": "Found a Cozify HAN, but could not connect to it."
     }
   },
-  "title": "Cozify HAN (dev)",
   "options": {
     "step": {
       "init": {

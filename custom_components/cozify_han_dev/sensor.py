@@ -26,6 +26,7 @@ import async_timeout
 
 from .const import DOMAIN
 from .stream import HanStream
+from .config_flow import unique_id_from_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -69,6 +70,14 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 device_info_init = await response.json()
     except Exception as err:
         _LOGGER.warning("Laitetietojen haku epäonnistui alustuksessa: %s", err)
+
+    # Entries made before 1.4.0 have no unique id: use the serial, so that
+    # discovery recognises this HAN and can follow a changed IP address.
+    if entry.unique_id is None and (uid := unique_id_from_info(device_info_init)):
+        taken = any(e.unique_id == uid for e in hass.config_entries.async_entries(DOMAIN)
+                    if e.entry_id != entry.entry_id)
+        if not taken:
+            hass.config_entries.async_update_entry(entry, unique_id=uid)
 
     # Latest /prices response, refreshed at most every PRICES_REFRESH_SECONDS
     price_cache = {"data": {}, "fetched": None}
