@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.6.1 – 2026-12-05
+
+The serial number and MAC address no longer stay "unknown" when the HAN is slow to answer just after Home Assistant starts.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- The first read of `/han` at startup is tried three times, 2 s apart.
+- `Serial Number` and `MAC Address` fall back to the latest `/han` status from polling or the live stream when the startup read failed.
+- The config entry's unique id is set from that status as soon as it arrives, so discovery still recognises the HAN.
+- New test for a HAN that does not answer at startup.
+
+</details>
+
 ## 1.6.0 – 2026-12-05
 
 Appliance learning now uses the other devices in your Home Assistant by itself: plugs and EV chargers that measure their own power name cycles directly and are subtracted from the HAN readings, and switches, heat pumps and temperatures (such as a sauna warming up) become hints that learn to name cycles. While the cars charge, the rest of the house is no longer hidden. The built-in starter library has been updated from published Finnish and research sources.

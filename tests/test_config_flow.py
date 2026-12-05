@@ -104,3 +104,30 @@ async def test_only_option_changes_reload(hass, mock_han):
         hass.config_entries.async_update_entry(entry, options={"update_interval": 10})
         await hass.async_block_till_done()
         assert reload.call_count == 1
+
+
+async def test_serial_comes_from_status_when_startup_read_fails(hass, aioclient_mock, mock_han):
+    """1.6.1: /han not answering at startup must not leave serial and unique id empty."""
+    from unittest.mock import patch as _patch
+
+    mock_han()
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST})
+    entry.add_to_hass(hass)
+    real_get = None
+    calls = {"n": 0}
+
+    import aiohttp
+
+    async def flaky_get(self, url, *a, **k):
+        if str(url).endswith("/han") and calls["n"] < 3:
+            calls["n"] += 1
+            raise aiohttp.ClientError("busy")
+        return await real_get(self, url, *a, **k)
+
+    real_get = aiohttp.ClientSession.get
+    with _patch("custom_components.cozify_han_dev.sensor.asyncio.sleep", return_value=None), \
+            _patch.object(aiohttp.ClientSession, "get", flaky_get):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert hass.states.get("sensor.cozify_han_dev_serial_number").state == HAN_INFO["serial"]
+    assert entry.unique_id == HAN_INFO["serial"]

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import timedelta
 from time import monotonic
@@ -63,13 +64,18 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
     # 1. Preliminary data fetch
     device_info_init = {}
-    try:
-        async with async_timeout.timeout(5):
-            response = await session.get(f"http://{host}/han", ssl=False)
-            if response.status == 200:
-                device_info_init = await response.json()
-    except Exception as err:
-        _LOGGER.warning("Laitetietojen haku epäonnistui alustuksessa: %s", err)
+    for attempt in range(3):   # the HAN can be busy right after a restart
+        try:
+            async with async_timeout.timeout(5):
+                response = await session.get(f"http://{host}/han", ssl=False)
+                if response.status == 200:
+                    device_info_init = await response.json()
+                    break
+        except Exception as err:
+            if attempt == 2:
+                _LOGGER.warning("Laitetietojen haku epäonnistui alustuksessa: %s", err)
+            else:
+                await asyncio.sleep(2)
 
     # Entries made before 1.4.0 have no unique id: use the serial, so that
     # discovery recognises this HAN and can follow a changed IP address.
@@ -78,6 +84,19 @@ async def async_setup_entry(hass, entry, async_add_entities):
                     if e.entry_id != entry.entry_id)
         if not taken:
             hass.config_entries.async_update_entry(entry, unique_id=uid)
+
+    if entry.unique_id is None and not device_info_init:
+        # /han did not answer at startup: set the unique id from the first status we get
+        def _late_unique_id() -> None:
+            status = (coordinator.data or {}).get("status") or {}
+            uid2 = unique_id_from_info(status)
+            if entry.unique_id is None and uid2 and not any(
+                    e.unique_id == uid2 for e in hass.config_entries.async_entries(DOMAIN)
+                    if e.entry_id != entry.entry_id):
+                hass.config_entries.async_update_entry(entry, unique_id=uid2)
+        late_unique_id = _late_unique_id
+    else:
+        late_unique_id = None
 
     # Latest /prices response, refreshed at most every PRICES_REFRESH_SECONDS
     price_cache = {"data": {}, "fetched": None}
@@ -173,6 +192,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
     )
 
     await coordinator.async_config_entry_first_refresh()
+    if late_unique_id is not None:
+        late_unique_id()
+        if entry.unique_id is None:
+            entry.async_on_unload(coordinator.async_add_listener(late_unique_id))
 
     sensors = [
         # --- ENERGY (kWh) ---
@@ -241,8 +264,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
         # --- JÄRJESTELMÄTIEDOT ---
         CozifyTimestampSensor(coordinator, entry, device_info_init),
-        CozifyDiagnosticSensor(coordinator, entry, "MAC Address", device_info_init.get("mac"), device_info_init),
-        CozifyDiagnosticSensor(coordinator, entry, "Serial Number", device_info_init.get("serial"), device_info_init),
+        CozifyDiagnosticSensor(coordinator, entry, "MAC Address", device_info_init.get("mac"), device_info_init, "mac"),
+        CozifyDiagnosticSensor(coordinator, entry, "Serial Number", device_info_init.get("serial"), device_info_init, "serial"),
         CozifyDiagnosticSensor(coordinator, entry, "IP Address", host, device_info_init),
     ]
     # --- Live stream (experimental, opt-in): SSE first, polling as fallback ---
@@ -591,16 +614,22 @@ class CozifyTimestampSensor(CozifyBaseEntity, SensorEntity):
 
 
 class CozifyDiagnosticSensor(CozifyBaseEntity, SensorEntity):
-    def __init__(self, coordinator, entry, name, val, device_info_data):
+    def __init__(self, coordinator, entry, name, val, device_info_data, status_key=None):
         super().__init__(coordinator, entry, device_info_data)
         self._attr_name = f"Cozify HAN Dev {name}"
         self._attr_unique_id = f"{entry.entry_id}_{name.lower().replace(' ', '_')}"
         self._val = val
+        self._status_key = status_key
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def native_value(self):
-        return self._val
+        if self._val:
+            return self._val
+        # read at startup failed: take it from the latest /han status instead
+        if self._status_key:
+            return ((self.coordinator.data or {}).get("status") or {}).get(self._status_key)
+        return None
 
 
 class _NilmBase(CozifyBaseEntity, SensorEntity):
