@@ -339,8 +339,9 @@ const CHIP = (rgb) => `display:inline-flex;align-items:center;gap:6px;padding:6p
 const chipHtml = (rgb, icon, textJs) => `'<span style="${CHIP(rgb)}"><ha-icon icon="${icon}" style="--mdc-icon-size:16px;color:rgb(${rgb})"></ha-icon>' + ${textJs} + '</span>'`;
 
 // A row of chips that disappears when there is nothing to show.
-function chipCard({ update, htmlJs, tap }) {
+function chipCard({ update, htmlJs, tap, visibility }) {
   return {
+    ...(visibility ? { visibility } : {}),
     type: "custom:button-card", entity: update[0], triggers_update: update, show_name: false, show_icon: false,
     show_state: false, tap_action: tap || { action: "none" }, hold_action: { action: "none" },
     custom_fields: { chips: `[[[ ${htmlJs} ]]]` },
@@ -377,7 +378,8 @@ const PANEL_JS = `const dot = (rgb) => '<span style="display:inline-block;width:
     'background:rgb(' + rgb + ');box-shadow:0 0 6px rgba(' + rgb + ',0.9);margin-top:6px"></span>';
   const line = (rgb, label, value) => '<div style="display:flex;gap:10px;align-items:flex-start;padding:4px 0;' +
     'border-bottom:1px solid rgba(255,255,255,0.06)">' + dot(rgb) +
-    '<div style="flex:1;color:var(--secondary-text-color)">' + label + '</div><div style="text-align:right">' + value + '</div></div>';
+    '<div style="flex:1;min-width:0;overflow-wrap:anywhere;color:var(--secondary-text-color)">' + label + '</div>' +
+    '<div style="text-align:right;flex:none;max-width:60%;overflow-wrap:anywhere">' + value + '</div></div>';
   const muted = (t) => '<span style="color:var(--secondary-text-color);font-size:12px">' + t + '</span>';
   const st = (id) => (id && states[id] ? states[id].state : null);
   const at = (id, a) => (id && states[id] ? states[id].attributes[a] : undefined);
@@ -404,14 +406,17 @@ function statusChips(m, e, l, hass, advanced) {
   const cards = [];
   const apps = m.appliances.map((id) => ({ id, n: esc(shortName(hass, id)) }));
   if (apps.length) {
-    cards.push(chipCard({ update: apps.map((a) => a.id), htmlJs: `
+    cards.push(chipCard({ update: apps.map((a) => a.id),
+      visibility: [{ condition: "or", conditions: apps.map((a) => ({ condition: "state", entity: a.id, state: "on" })) }], htmlJs: `
       const A = ${JSON.stringify(apps)};
       const on = A.filter((a) => (states[a.id] || {}).state === 'on').map((a) => a.n);
       return on.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px">' + on.map((n) => ${chipHtml("255,112,67", "mdi:fire", "n")}).join('') + '</div>' : '';` }));
   }
   const watch = [e.pi_0, e.data_source].filter(Boolean);
   if (watch.length) {
-    cards.push(chipCard({ update: watch,
+    cards.push(chipCard({ update: watch, visibility: [{ condition: "or", conditions: [
+        ...(e.pi_0 ? [{ condition: "state", entity: e.pi_0, state: ["unavailable", "unknown"] }] : []),
+        ...(e.data_source ? [{ condition: "state", entity: e.data_source, state: "polling" }] : [])] }],
       tap: advanced ? { action: "navigate", navigation_path: "[[[ return '/' + window.location.pathname.split('/')[1] + '/diagnostik'; ]]]" }
         : { action: "none" }, htmlJs: `
       const p = ${JSON.stringify(e.pi_0 || null)}, d = ${JSON.stringify(e.data_source || null)};
@@ -479,12 +484,12 @@ function overview(m, e, l, lux, apex, fuse, hass, advanced) {
       yaxis: [{ id: "p", min: 0, decimals: 1, apex_config: { tickAmount: 4, title: { text: T(l, "kw_axis") } } },
         { id: "c", min: 0, opposite: true, decimals: 0, apex_config: { tickAmount: 4, title: { text: T(l, "price_axis") } } }],
       series: [
+        { entity: e.pi_0, name: T(l, "power_now"), unit: "kW", yaxis_id: "p", show: { legend_value: false }, type: "area", curve: "smooth", color: "#ffb300",
+          opacity: 0.25, stroke_width: 1.8, transform: "return x / 1000;", group_by: { func: "avg", duration: "5min" } },
         { entity: pr, name: T(l, "price_now"), unit: "c/kWh", yaxis_id: "c", show: { legend_value: false }, type: "line", curve: "stepline", color: priceColor(hass, pr),
           stroke_width: 2, extend_to: false,
           data_generator: "return (entity.attributes.prices || []).map(p => [p[0], Number(p[1])]);",
           color_threshold: [{ value: 0, color: "#66bb6a" }, { value: 10, color: "#ffa726" }, { value: 20, color: "#ef5350" }] },
-        { entity: e.pi_0, name: T(l, "power_now"), unit: "kW", yaxis_id: "p", show: { legend_value: false }, type: "area", curve: "smooth", color: "#ffb300",
-          opacity: 0.25, stroke_width: 1.8, transform: "return x / 1000;", group_by: { func: "avg", duration: "5min" } },
       ] }));
   } else if (e.pi_0) {
     charts.push(full({ type: "history-graph", title: T(l, "power_24h"), hours_to_show: 24,
@@ -721,8 +726,11 @@ function luxDiagnosticsView(m, e, l, fuse) {
     right.push(heading(T(l, "energy"), "mdi:lightning-bolt"));
     right.push(luxPanel({ entity: e[en[0]], update: ids(en), rgbJs: "AMBER", htmlJs: `
       const N = ${JSON.stringify(en.map((k) => [e[k], T(l, { ic: "import_total", ec: "export_total", peak_pi: "peak_import" }[k])]))};
-      return N.map(([id, label]) => { const s = states[id]; const v = s ? s.state + ' ' + (s.attributes.unit_of_measurement || '') : '–';
-        return line(GREY, label, v); }).join('');` }));
+      const fmt = (s) => { if (!s) return '–'; const u = s.attributes.unit_of_measurement || ''; let v = parseFloat(s.state);
+        if (Number.isNaN(v)) return s.state; let unit = u;
+        if (u === 'W' && v >= 1000) { v = v / 1000; unit = 'kW'; }
+        return v.toLocaleString('${l === "en" ? "en-GB" : l === "fi" ? "fi-FI" : "sv-SE"}', { maximumFractionDigits: unit === 'kWh' ? 0 : 2 }) + ' ' + unit; };
+      return N.map(([id, label]) => line(GREY, label, fmt(states[id]))).join('');` }));
   }
   const dev = ["serial_number", "mac_address", "conf_fuse", "conf_channel", "conf_timezone", "ts"].filter((k) => e[k]);
   if (dev.length) {
