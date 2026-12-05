@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.9.1 – 2026-12-05
+
+Housekeeping release: the integration icon now has the size Home Assistant expects, and the integration is listed under Energy → Meters & monitoring. No change in how the integration works.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `icon.png` and `brand/icon.png` resized from 292×292 to 256×256 (fixes the `BRAND_IMAGES` warning from Hassfest and HACS).
+- `manifest.json` now has `categories: ["energy.meters_monitoring"]` (fixes the HACS warning "The integration manifest has no categories").
+- Removed the workflow `hassfest.yaml`: it ran the same check as the Hassfest job in `validate.yml` and used `actions/checkout@v4`, which caused the Node.js 20 deprecation warning.
+
+</details>
+
 ## 1.9.0 – 2026-12-05
 
 The live stream (SSE) is now on by default, with polling as before when the firmware does not have it or the stream stops. This version also prepares the production release for Cozify's official integration: a script builds it from this copy with the production names, and a test checks that every entity from the official 1.0.14 stays the same.
