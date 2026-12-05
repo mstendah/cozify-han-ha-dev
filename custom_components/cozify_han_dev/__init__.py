@@ -1,7 +1,11 @@
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from .const import DOMAIN
+from .dashboard import async_setup_dashboard
 from .nilm_runtime import async_setup_nilm
+
+# Named appliances, and the entities for naming events from a dashboard
+LATER_PLATFORMS = ["binary_sensor", "select", "text", "button"]
 # Lisätään tämä rivi, jotta sensor.py ladataan heti muistiin
 from . import sensor 
 
@@ -17,8 +21,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_setup_nilm(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
-    # after the sensors: the named appliances share their coordinator
-    await hass.config_entries.async_forward_entry_setups(entry, ["binary_sensor"])
+    # after the sensors: these share their coordinator
+    await hass.config_entries.async_forward_entry_setups(entry, LATER_PLATFORMS)
+    await async_setup_dashboard(hass)
 
     return True
 
@@ -38,4 +43,4 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if rt is not None:
         await rt.async_stop()
     hass.data.get(DOMAIN, {}).pop(f"coordinator_{entry.entry_id}", None)
-    return await hass.config_entries.async_unload_platforms(entry, ["sensor", "binary_sensor"])
+    return await hass.config_entries.async_unload_platforms(entry, ["sensor", *LATER_PLATFORMS])

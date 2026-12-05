@@ -44,5 +44,46 @@
         }
       }
     }
+  },
+  "entity": {
+    "select": {
+      "nilm_pick": {
+        "name": "Event to name"
+      },
+      "nilm_category": {
+        "name": "Appliance category",
+        "state": {
+          "other": "Other",
+          "heating": "Heating",
+          "sauna": "Sauna",
+          "kitchen": "Kitchen",
+          "laundry": "Laundry",
+          "cooling": "Fridge or freezer",
+          "water": "Water heater",
+          "ev": "Electric car"
+        }
+      }
+    },
+    "text": {
+      "nilm_name": {
+        "name": "Appliance name"
+      }
+    },
+    "button": {
+      "nilm_label": {
+        "name": "Name event"
+      },
+      "nilm_ignore": {
+        "name": "Ignore event"
+      }
+    }
+  },
+  "exceptions": {
+    "pick_event": {
+      "message": "Pick the event to name first."
+    },
+    "enter_name": {
+      "message": "Write a name for the appliance first."
+    }
   }
 }

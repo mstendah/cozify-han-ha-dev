@@ -44,5 +44,46 @@
         }
       }
     }
+  },
+  "entity": {
+    "select": {
+      "nilm_pick": {
+        "name": "Händelse att döpa"
+      },
+      "nilm_category": {
+        "name": "Apparatens kategori",
+        "state": {
+          "other": "Övrigt",
+          "heating": "Uppvärmning",
+          "sauna": "Bastu",
+          "kitchen": "Kök",
+          "laundry": "Tvätt",
+          "cooling": "Kyl eller frys",
+          "water": "Varmvattenberedare",
+          "ev": "Elbil"
+        }
+      }
+    },
+    "text": {
+      "nilm_name": {
+        "name": "Apparatens namn"
+      }
+    },
+    "button": {
+      "nilm_label": {
+        "name": "Döp händelsen"
+      },
+      "nilm_ignore": {
+        "name": "Ignorera händelsen"
+      }
+    }
+  },
+  "exceptions": {
+    "pick_event": {
+      "message": "Välj först vilken händelse du vill döpa."
+    },
+    "enter_name": {
+      "message": "Skriv först ett namn på apparaten."
+    }
   }
 }

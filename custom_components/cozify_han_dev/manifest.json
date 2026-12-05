@@ -2,7 +2,10 @@
   "domain": "cozify_han_dev",
   "name": "Cozify HAN (dev)",
   "after_dependencies": [
-    "recorder"
+    "frontend",
+    "http",
+    "recorder",
+    "websocket_api"
   ],
   "codeowners": [
     "@mstendah"

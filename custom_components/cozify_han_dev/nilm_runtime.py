@@ -86,6 +86,8 @@ class NilmRuntime:
         self.on_new_appliance = None   # set by the binary_sensor platform
         self.last_history: dict | None = None
         self.history_running: dict | None = None
+        # What the user is naming from the dashboard (select, text and button entities)
+        self.naming: dict = {"cycle_id": None, "name": "", "category": "other"}
         self.stats: dict = {}
         self._stats_at = 0.0
 
@@ -310,6 +312,56 @@ class NilmRuntime:
         await self.hass.async_add_executor_job(self.refresh_stats)
         if self.on_new_appliance:
             self.on_new_appliance()
+        for ent in self.listeners:
+            ent.async_write_ha_state()
+
+    # --- naming from the dashboard -----------------------------------------
+    def unknown_event(self, cycle_id) -> dict | None:
+        for ev in self.stats.get("unknown_events") or []:
+            if ev["id"] == cycle_id:
+                return ev
+        return None
+
+    @callback
+    def async_pick(self, cycle_id: int | None) -> None:
+        """The user picked an unknown event to name; offer its suggestion as the name."""
+        ev = self.unknown_event(cycle_id)
+        self.naming = {"cycle_id": cycle_id if ev else None,
+                       "name": (ev or {}).get("suggestion") or "",
+                       "category": self.naming.get("category", "other")}
+        self._write_naming()
+
+    @callback
+    def async_set_naming(self, **changes) -> None:
+        self.naming = {**self.naming, **changes}
+        self._write_naming()
+
+    @callback
+    def _write_naming(self) -> None:
+        for ent in self.listeners:
+            if getattr(ent, "is_naming", False):
+                ent.async_write_ha_state()
+
+    async def async_label_picked(self) -> str:
+        """Name the picked event with the name and category on the dashboard."""
+        cid, name = self.naming.get("cycle_id"), (self.naming.get("name") or "").strip()
+        if cid is None or self.unknown_event(cid) is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_event")
+        if not name:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="enter_name")
+        await self.hass.async_add_executor_job(
+            self.engine.label, cid, name, self.naming.get("category") or "other")
+        self.naming = {"cycle_id": None, "name": "", "category": "other"}
+        await self.async_appliances_changed()
+        return name
+
+    async def async_ignore_picked(self) -> None:
+        cid = self.naming.get("cycle_id")
+        if cid is None or self.unknown_event(cid) is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_event")
+        await self.hass.async_add_executor_job(self.store.ignore, cid)
+        self.naming = {"cycle_id": None, "name": "", "category": "other"}
+        await self.hass.async_add_executor_job(self.refresh_stats)
         for ent in self.listeners:
             ent.async_write_ha_state()
 

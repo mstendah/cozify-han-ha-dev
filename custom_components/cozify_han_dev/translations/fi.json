@@ -44,5 +44,46 @@
         }
       }
     }
+  },
+  "entity": {
+    "select": {
+      "nilm_pick": {
+        "name": "Nimettävä tapahtuma"
+      },
+      "nilm_category": {
+        "name": "Laitteen luokka",
+        "state": {
+          "other": "Muu",
+          "heating": "Lämmitys",
+          "sauna": "Sauna",
+          "kitchen": "Keittiö",
+          "laundry": "Pyykki",
+          "cooling": "Jääkaappi tai pakastin",
+          "water": "Lämminvesivaraaja",
+          "ev": "Sähköauto"
+        }
+      }
+    },
+    "text": {
+      "nilm_name": {
+        "name": "Laitteen nimi"
+      }
+    },
+    "button": {
+      "nilm_label": {
+        "name": "Nimeä tapahtuma"
+      },
+      "nilm_ignore": {
+        "name": "Ohita tapahtuma"
+      }
+    }
+  },
+  "exceptions": {
+    "pick_event": {
+      "message": "Valitse ensin nimettävä tapahtuma."
+    },
+    "enter_name": {
+      "message": "Kirjoita ensin laitteen nimi."
+    }
   }
 }
