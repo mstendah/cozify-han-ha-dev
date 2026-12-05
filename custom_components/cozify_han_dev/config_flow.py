@@ -152,6 +152,7 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         """Alustetaan asetusten hallinta."""
         super().__init__()
+        self._price: dict = {}
 
     async def async_step_init(self, user_input=None):
         """Choose what to change: the integration itself, or price and tariffs."""
@@ -161,61 +162,103 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
         # each step changes its own settings and keeps the others
         return self.async_create_entry(title="", data={**self.config_entry.options, **user_input})
 
+    # Price and tariffs run as a few short steps: the amounts, then the kind of transfer tariff
+    # (a menu), then only the fields that kind needs, then the limits for the dashboard.
+
+    def _text(self):
+        return selector.TextSelector(selector.TextSelectorConfig(
+            type=selector.TextSelectorType.TEXT, autocomplete="off"))
+
+    def _hour(self):
+        return selector.NumberSelector(selector.NumberSelectorConfig(
+            min=0, max=24, step=1, mode=selector.NumberSelectorMode.BOX))
+
+    def _current(self, key):
+        """What the field shows: the value being edited, else the saved one, else the default."""
+        value = self._price.get(key, self.config_entry.options.get(key, PRICE_DEFAULTS[key]))
+        return value if isinstance(value, str) else format_decimal(value) if key in DECIMAL_KEYS else value
+
+    def _read(self, user_input, extra_checks=None):
+        """Decimals typed with comma or point; returns (values, errors)."""
+        values, errors = dict(user_input), {}
+        for key in DECIMAL_KEYS:
+            if key in values:
+                number = parse_decimal(values[key])
+                if number is None or number < 0:
+                    errors[key] = "invalid_number"
+                else:
+                    values[key] = number
+        for key in ("transfer_winter_start", "transfer_winter_end"):
+            if key in values:
+                try:
+                    parse_day_month(values[key])
+                except (ValueError, TypeError):
+                    errors[key] = "invalid_date"
+        return values, errors
+
     async def async_step_pricing(self, user_input=None):
-        """Margin, transfer tariff, tax and fees: what the HAN's price does not include."""
+        """Margin, tax and monthly fees: what the HAN's price does not include."""
+        if user_input is None:
+            self._price = {}
         errors = {}
         if user_input is not None:
-            user_input = dict(user_input)
-            # decimals are typed as text so both "," (Finnish/Swedish keyboards) and "." work
-            for key in DECIMAL_KEYS:
-                if key in user_input:
-                    number = parse_decimal(user_input[key])
-                    if number is None or number < 0:
-                        errors[key] = "invalid_number"
-                    else:
-                        user_input[key] = number
-            for key in ("transfer_winter_start", "transfer_winter_end"):
-                try:
-                    parse_day_month(user_input[key])
-                except (ValueError, TypeError, KeyError):
-                    errors[key] = "invalid_date"
-            if not errors and user_input.get("price_low", 0) >= user_input.get("price_high", 0):
+            values, errors = self._read(user_input)
+            if not errors:
+                self._price.update(values)
+                return await self.async_step_tariff()
+        return self.async_show_form(step_id="pricing", errors=errors, data_schema=vol.Schema({
+            vol.Optional("price_margin", default=self._current("price_margin")): self._text(),
+            vol.Optional("fee_energy_month", default=self._current("fee_energy_month")): self._text(),
+            vol.Optional("electricity_tax", default=self._current("electricity_tax")): self._text(),
+            vol.Optional("fee_transfer_month", default=self._current("fee_transfer_month")): self._text(),
+        }))
+
+    async def async_step_tariff(self, user_input=None):
+        """Which kind of transfer tariff: each choice asks only for what it needs."""
+        return self.async_show_menu(step_id="tariff", menu_options=["tariff_flat", "tariff_day_night", "tariff_season"])
+
+    async def _tariff(self, step_id, kind, keys, user_input):
+        errors = {}
+        if user_input is not None:
+            values, errors = self._read(user_input)
+            if not errors:
+                self._price.update(values, transfer_type=kind)
+                if kind == "flat":
+                    self._price["transfer_price_other"] = 0.0
+                return await self.async_step_limits()
+        fields = {}
+        for key in keys:
+            kind_of = self._hour() if key in ("transfer_day_start", "transfer_day_end") else self._text()
+            fields[vol.Optional(key, default=self._current(key))] = kind_of
+        return self.async_show_form(step_id=step_id, errors=errors, data_schema=vol.Schema(fields))
+
+    async def async_step_tariff_flat(self, user_input=None):
+        return await self._tariff("tariff_flat", "flat", ("transfer_price",), user_input)
+
+    async def async_step_tariff_day_night(self, user_input=None):
+        return await self._tariff("tariff_day_night", "day_night", (
+            "transfer_price", "transfer_price_other", "transfer_day_start", "transfer_day_end"), user_input)
+
+    async def async_step_tariff_season(self, user_input=None):
+        return await self._tariff("tariff_season", "season", (
+            "transfer_price", "transfer_price_other", "transfer_day_start", "transfer_day_end",
+            "transfer_winter_start", "transfer_winter_end"), user_input)
+
+    async def async_step_limits(self, user_input=None):
+        """Cheap hours and the price colours of the dashboard."""
+        errors = {}
+        if user_input is not None:
+            values, errors = self._read(user_input)
+            if not errors and values["price_low"] >= values["price_high"]:
                 errors["price_high"] = "low_not_below_high"
             if not errors:
-                return self._save(user_input)
-        o = {**PRICE_DEFAULTS, **{k: v for k, v in self.config_entry.options.items() if k in PRICE_DEFAULTS},
-             **(user_input or {})}
-
-        def price(maximum=100):
-            return selector.TextSelector(selector.TextSelectorConfig(
-                type=selector.TextSelectorType.TEXT, autocomplete="off"))
-
-        def shown(key):
-            value = o[key]
-            return value if isinstance(value, str) else format_decimal(value)
-
-        def hour():
-            return selector.NumberSelector(selector.NumberSelectorConfig(
-                min=0, max=24, step=1, mode=selector.NumberSelectorMode.BOX))
-
-        return self.async_show_form(step_id="pricing", errors=errors, data_schema=vol.Schema({
-            vol.Optional("price_margin", default=shown("price_margin")): price(),
-            vol.Optional("fee_energy_month", default=shown("fee_energy_month")): price(1000),
-            vol.Optional("transfer_type", default=o["transfer_type"]): selector.SelectSelector(
-                selector.SelectSelectorConfig(options=TRANSFER_TYPES, translation_key="transfer_type",
-                                              mode=selector.SelectSelectorMode.DROPDOWN)),
-            vol.Optional("transfer_price", default=shown("transfer_price")): price(),
-            vol.Optional("transfer_price_other", default=shown("transfer_price_other")): price(),
-            vol.Optional("transfer_day_start", default=o["transfer_day_start"]): hour(),
-            vol.Optional("transfer_day_end", default=o["transfer_day_end"]): hour(),
-            vol.Optional("transfer_winter_start", default=o["transfer_winter_start"]): str,
-            vol.Optional("transfer_winter_end", default=o["transfer_winter_end"]): str,
-            vol.Optional("electricity_tax", default=shown("electricity_tax")): price(),
-            vol.Optional("fee_transfer_month", default=shown("fee_transfer_month")): price(1000),
-            vol.Optional("cheap_hours", default=o["cheap_hours"]): selector.NumberSelector(
+                self._price.update(values)
+                return self._save(self._price)
+        return self.async_show_form(step_id="limits", errors=errors, data_schema=vol.Schema({
+            vol.Optional("cheap_hours", default=self._current("cheap_hours")): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=1, max=23, step=1, mode=selector.NumberSelectorMode.BOX)),
-            vol.Optional("price_low", default=shown("price_low")): price(1000),
-            vol.Optional("price_high", default=shown("price_high")): price(1000),
+            vol.Optional("price_low", default=self._current("price_low")): self._text(),
+            vol.Optional("price_high", default=self._current("price_high")): self._text(),
         }))
 
     async def async_step_general(self, user_input=None):

@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.11.2 – 2026-12-05
+
+*Price and tariffs* is now a short guide in four steps: your amounts, then the kind of transfer tariff (flat, day and night, or seasonal), then only the fields that tariff needs, then the cheap hours and price colours. The old single form could not show the tariff choice in the Home Assistant app on a phone.
+
+**Do I need to do anything?** No. Saved prices are kept and shown as the starting values. Open *Configure → Price and tariffs* to fill them in.
+
+<details>
+<summary>Technical details</summary>
+
+- `pricing` (margin, contract fee, tax, transfer fee) → `tariff` (menu) → `tariff_flat`, `tariff_day_night` or `tariff_season` → `limits` (cheap hours, low and high price). The settings are saved at the end, so closing the dialog early changes nothing.
+- A flat tariff clears the second transfer price; the day and winter fields appear only where they are used.
+- The option keys are unchanged, so nothing is migrated.
+- Tests: 100 in all, one of them runs the guide through the same REST interface the app uses.
+
+</details>
+
 ## 1.11.1 – 2026-12-05
 
 You can now type decimal numbers with either a comma or a point in *Price and tariffs*, so keyboards that only have a comma (for example Finnish and Swedish phone keyboards) work.

@@ -51,28 +51,63 @@
         }
       },
       "pricing": {
-        "title": "Pris och tariffer",
-        "description": "Cozify HAN rapporterar energipriset (spot eller fast) med moms. Fyll i resten av din elräkning här, inklusive moms, så visas det verkliga priset och kostnaden. Lämna ett fält på 0 om det inte gäller dig.",
+        "title": "Pris och tariffer (1/4)",
+        "description": "Cozify HAN visar energipriset (spot eller fast) med moms. Fyll i resten av din räkning här, moms inkluderad, så ser du det verkliga priset och kostnaden. Använd komma eller punkt som decimaltecken; lämna 0 om något inte gäller.",
         "data": {
           "price_margin": "Elbolagets marginal på spotpriset (c/kWh)",
-          "fee_energy_month": "Elavtalets månadsavgift",
-          "transfer_type": "Överföringstariff",
-          "transfer_price": "Överföringspris: allmän, dag eller vinterdag (c/kWh)",
-          "transfer_price_other": "Överföringspris: natt eller övrig tid (c/kWh)",
-          "transfer_day_start": "Dagtid börjar (timme)",
-          "transfer_day_end": "Dagtid slutar (timme)",
-          "transfer_winter_start": "Vintersäsongen börjar (dag.månad)",
-          "transfer_winter_end": "Vintersäsongen slutar (dag.månad)",
+          "fee_energy_month": "Månadsavgift för elavtalet",
           "electricity_tax": "Elskatt (c/kWh)",
-          "fee_transfer_month": "Överföringens månadsavgift",
+          "fee_transfer_month": "Månadsavgift för överföringen"
+        },
+        "data_description": {
+          "price_margin": "Läggs på varje spotpris. Används inte med fast pris."
+        }
+      },
+      "tariff": {
+        "title": "Överföringstariff (2/4)",
+        "description": "Vilken sorts överföringspris har ditt elnätsbolag?",
+        "menu_options": {
+          "tariff_flat": "Fast: ett pris hela tiden",
+          "tariff_day_night": "Dag och natt: två priser efter klockslag",
+          "tariff_season": "Säsong: vinterdag och övrig tid"
+        }
+      },
+      "tariff_flat": {
+        "title": "Överföringspris (3/4)",
+        "data": {
+          "transfer_price": "Överföringspris (c/kWh)"
+        }
+      },
+      "tariff_day_night": {
+        "title": "Överföring dag och natt (3/4)",
+        "data": {
+          "transfer_price": "Dagpris (c/kWh)",
+          "transfer_price_other": "Nattpris (c/kWh)",
+          "transfer_day_start": "Dagen börjar (timme)",
+          "transfer_day_end": "Dagen slutar (timme)"
+        }
+      },
+      "tariff_season": {
+        "title": "Säsongsöverföring (3/4)",
+        "description": "Vinterdag är vintersäsongen, måndag till lördag, under dagtimmarna. Allt annat är övrig tid.",
+        "data": {
+          "transfer_price": "Pris vinterdag (c/kWh)",
+          "transfer_price_other": "Pris övrig tid (c/kWh)",
+          "transfer_day_start": "Dagen börjar (timme)",
+          "transfer_day_end": "Dagen slutar (timme)",
+          "transfer_winter_start": "Vintersäsongen börjar (dag.månad)",
+          "transfer_winter_end": "Vintersäsongen slutar (dag.månad)"
+        }
+      },
+      "limits": {
+        "title": "Billiga timmar och färger (4/4)",
+        "data": {
           "cheap_hours": "Billiga timmar per dygn",
           "price_low": "Priset är lågt under (c/kWh)",
           "price_high": "Priset är högt från (c/kWh)"
         },
         "data_description": {
-          "price_margin": "Läggs på varje spotpris. Används inte med fast pris.",
-          "transfer_type": "Allmän: ett pris. Dag/natt: två priser enligt timmarna nedan. Säsong: vinterdag (under vintersäsongen, måndag–lördag, dagtid) och övrig tid.",
-          "cheap_hours": "Billig el nu är på under så här många av dygnets billigaste timmar, och Billigaste perioden börjar hittar den billigaste sammanhängande perioden av den längden.",
+          "cheap_hours": "Billig el nu är på under så här många av dygnets billigaste timmar.",
           "price_low": "Prisets färger på dashboarden."
         }
       }
@@ -133,15 +168,6 @@
     },
     "enter_name": {
       "message": "Skriv först ett namn på apparaten."
-    }
-  },
-  "selector": {
-    "transfer_type": {
-      "options": {
-        "flat": "Allmän",
-        "day_night": "Dag och natt",
-        "season": "Säsong"
-      }
     }
   }
 }
