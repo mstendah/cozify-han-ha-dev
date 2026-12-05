@@ -21,7 +21,7 @@ const DOMAIN = "cozify_han_dev";
 const STR = {
   en: {
     overview: "Overview", appliances: "Appliances", tech: "Technology", diagnostics: "Diagnostics",
-    power_now: "Power now", price_now: "Price now", phase_max: "Busiest phase",
+    power_now: "Power", price_now: "Price", phase_max: "Top phase",
     phases: "Phase currents", phase: "Phase", price_power: "Price and power, today",
     per_day: "Consumption per day", power_24h: "Power, 24 h",
     running: "Recognised appliances", none_named: "No appliances named yet. Name an event below and it gets its own card here.",
@@ -56,12 +56,16 @@ const STR = {
     cloud_7d: "Cloud connection, 7 days", max: "Max",
     no_meter: "No Cozify HAN (dev) found. Add the integration first.",
     opt_advanced: "Advanced: Technology and Diagnostics tabs", opt_luxury: "Luxury cards (needs button-card from HACS)",
-    opt_entry_id: "Meter",
+    opt_entry_id: "Meter", opt_language: "Language (empty: same as Home Assistant)",
+    when: "When", suggestion: "Suggestion", phases_tbl: "Phases",
+    n_conf_online: "Cloud", n_conf_v: "Firmware", n_ip_address: "IP address", n_conf_wifi_ssid: "Wi-Fi",
+    n_serial_number: "Serial number", n_mac_address: "MAC", n_conf_fuse: "Main fuse", n_conf_channel: "Update channel",
+    n_conf_timezone: "Time zone", n_ts: "Last reading",
     strategy_desc: "Power, price, phases and the appliances it recognises. Switch on Advanced for technology and diagnostics.",
   },
   sv: {
     overview: "Översikt", appliances: "Apparater", tech: "Teknik", diagnostics: "Diagnostik",
-    power_now: "Effekt nu", price_now: "Elpris nu", phase_max: "Mest belastad fas",
+    power_now: "Effekt", price_now: "Elpris", phase_max: "Högsta fas",
     phases: "Fasström", phase: "Fas", price_power: "Pris och effekt i dag",
     per_day: "Förbrukning per dygn", power_24h: "Effekt, 24 h",
     running: "Igenkända apparater", none_named: "Inga apparater döpta ännu. Döp en händelse nedan så får den ett eget kort här.",
@@ -96,12 +100,16 @@ const STR = {
     cloud_7d: "Molnanslutning, 7 dygn", max: "Max",
     no_meter: "Ingen Cozify HAN (dev) hittades. Lägg till integrationen först.",
     opt_advanced: "Avancerat: flikarna Teknik och Diagnostik", opt_luxury: "Lyxkort (kräver button-card från HACS)",
-    opt_entry_id: "Mätare",
+    opt_entry_id: "Mätare", opt_language: "Språk (tomt: samma som Home Assistant)",
+    when: "När", suggestion: "Förslag", phases_tbl: "Faser",
+    n_conf_online: "Moln", n_conf_v: "Programversion", n_ip_address: "IP-adress", n_conf_wifi_ssid: "Wi-Fi",
+    n_serial_number: "Serienummer", n_mac_address: "MAC", n_conf_fuse: "Huvudsäkring", n_conf_channel: "Uppdateringskanal",
+    n_conf_timezone: "Tidszon", n_ts: "Senaste mätning",
     strategy_desc: "Effekt, pris, faser och apparaterna den känner igen. Slå på Avancerat för teknik och diagnostik.",
   },
   fi: {
     overview: "Yleiskatsaus", appliances: "Laitteet", tech: "Tekniikka", diagnostics: "Diagnostiikka",
-    power_now: "Teho nyt", price_now: "Sähkön hinta nyt", phase_max: "Kuormitetuin vaihe",
+    power_now: "Teho", price_now: "Hinta", phase_max: "Suurin vaihe",
     phases: "Vaihevirrat", phase: "Vaihe", price_power: "Hinta ja teho tänään",
     per_day: "Kulutus päivittäin", power_24h: "Teho, 24 h",
     running: "Tunnistetut laitteet", none_named: "Laitteita ei ole vielä nimetty. Nimeä tapahtuma alla, niin se saa oman korttinsa tähän.",
@@ -136,12 +144,17 @@ const STR = {
     cloud_7d: "Pilviyhteys, 7 vrk", max: "Maks.",
     no_meter: "Cozify HAN (dev) -integraatiota ei löytynyt. Lisää integraatio ensin.",
     opt_advanced: "Edistynyt: Tekniikka- ja Diagnostiikka-välilehdet", opt_luxury: "Ylelliset kortit (vaatii button-cardin HACSista)",
-    opt_entry_id: "Mittari",
+    opt_entry_id: "Mittari", opt_language: "Kieli (tyhjä: sama kuin Home Assistantissa)",
+    when: "Milloin", suggestion: "Ehdotus", phases_tbl: "Vaiheet",
+    n_conf_online: "Pilvi", n_conf_v: "Laiteohjelmisto", n_ip_address: "IP-osoite", n_conf_wifi_ssid: "Wi-Fi",
+    n_serial_number: "Sarjanumero", n_mac_address: "MAC", n_conf_fuse: "Pääsulake", n_conf_channel: "Päivityskanava",
+    n_conf_timezone: "Aikavyöhyke", n_ts: "Viimeisin lukema",
     strategy_desc: "Teho, hinta, vaiheet ja tunnistetut laitteet. Valitse Edistynyt nähdäksesi tekniikan ja diagnostiikan.",
   },
 };
 
-const lang = (hass) => {
+const lang = (hass, forced) => {
+  if (forced && STR[forced]) return forced;
   const l = ((hass && ((hass.locale && hass.locale.language) || hass.language)) || navigator.language || "en")
     .slice(0, 2).toLowerCase();
   return STR[l] ? l : "en";
@@ -190,7 +203,7 @@ function luxStat({ entity, name, icon, valueJs, textJs, subJs, zones, update }) 
       name: [{ "justify-self": "start" }, { "font-size": "13px" }, { "font-weight": "600" },
         { "white-space": "nowrap" }, { overflow: "hidden" }, { "text-overflow": "ellipsis" }],
       custom_fields: {
-        val: [{ "justify-self": "start" }, { "font-size": "28px" }, { "font-weight": "300" }, { "line-height": "1.1" },
+        val: [{ "justify-self": "start" }, { "font-size": "24px" }, { "white-space": "nowrap" }, { "font-weight": "300" }, { "line-height": "1.1" },
           { color: `[[[ ${z} return 'rgb(' + c + ')'; ]]]` }],
         sub: [{ "justify-self": "start" }, { "font-size": "11px" }, { color: "var(--secondary-text-color)" },
           { "white-space": "nowrap" }],
@@ -222,17 +235,15 @@ function luxButton({ name, icon, rgb, tap_action, entity, nameJs, busyJs }) {
   return card;
 }
 
-function luxAppliance(entity, prefix, l) {
+function luxAppliance(entity, l) {
   const heat = "entity.attributes.category === 'heating' || entity.attributes.category === 'sauna'";
   const on = "entity && entity.state === 'on'";
   const rgb = `(${heat} ? '255,112,67' : '255,179,0')`;
-  const strip = JSON.stringify(prefix);
   const words = JSON.stringify({ on: l === "sv" ? "Igång" : l === "fi" ? "Päällä" : "Running",
     off: l === "sv" ? "Av" : l === "fi" ? "Pois" : "Off", today: l === "sv" ? "i dag" : l === "fi" ? "tänään" : "today" });
   const comma = l === "en" ? "." : ",";
   return {
     type: "custom:button-card", entity, show_state: false, triggers_update: [entity],
-    name: `[[[ const n = String(entity ? entity.attributes.friendly_name || '' : ''); return n.startsWith(${strip}) ? n.slice(${strip}.length).trim() : n; ]]]`,
     tap_action: { action: "more-info" },
     custom_fields: {
       st: `[[[ const w=${words}; if (!entity) return '–'; return entity.state === 'on' ? w.on : w.off; ]]]`,
@@ -315,38 +326,49 @@ function overview(m, e, l, lux, apex, fuse, hass) {
   if (apex && pr && e.pi_0) {
     cards.push(full({
       type: "custom:apexcharts-card", graph_span: "24h", span: { start: "day" },
+      experimental: { color_threshold: true },
       header: { show: true, title: T(l, "price_power"), show_states: false },
       now: { show: true, color: "#ffd54f", label: "" },
       apex_config: { legend: { show: true }, chart: { height: 230 } },
       yaxis: [{ id: "p", min: 0, decimals: 1, apex_config: { tickAmount: 4 } },
         { id: "c", min: 0, opposite: true, decimals: 0, apex_config: { tickAmount: 4 } }],
       series: [
-        { entity: pr, name: "c/kWh", yaxis_id: "c", type: "line", curve: "stepline", color: "#4fc3f7",
+        { entity: pr, name: T(l, "price_now"), unit: "c/kWh", yaxis_id: "c", show: { legend_value: false }, type: "line", curve: "stepline", color: "#4fc3f7",
           stroke_width: 2, extend_to: false,
           data_generator: "return (entity.attributes.prices || []).map(p => [p[0], Number(p[1])]);",
           color_threshold: [{ value: 0, color: "#66bb6a" }, { value: 10, color: "#ffa726" }, { value: 20, color: "#ef5350" }] },
-        { entity: e.pi_0, name: "kW", yaxis_id: "p", type: "area", curve: "smooth", color: "#ffb300",
+        { entity: e.pi_0, name: T(l, "power_now"), unit: "kW", yaxis_id: "p", show: { legend_value: false }, type: "area", curve: "smooth", color: "#ffb300",
           opacity: 0.25, stroke_width: 1.8, transform: "return x / 1000;", group_by: { func: "avg", duration: "5min" } },
       ] }));
   } else if (e.pi_0) {
     cards.push(full({ type: "history-graph", title: T(l, "power_24h"), hours_to_show: 24,
       entities: [{ entity: e.pi_0, name: T(l, "power_now") }, ...(pr ? [{ entity: pr, name: T(l, "price_now") }] : [])] }));
   }
-  if (e.ic) cards.push(full({ type: "statistics-graph", title: T(l, "per_day"), entities: [e.ic],
+  if (e.ic) cards.push(full({ type: "statistics-graph", title: T(l, "per_day"), hide_legend: true,
+    entities: [{ entity: e.ic, name: T(l, "per_day") }],
     stat_types: ["change"], period: "day", days_to_show: 7, chart_type: "bar" }));
-  return { title: T(l, "overview"), path: "oversikt", icon: "mdi:home-lightning-bolt", type: "sections", max_columns: 2,
+  return { title: T(l, "overview"), path: "oversikt", type: "sections", max_columns: 2,
     sections: [{ type: "grid", cards }] };
 }
 
-function appliancesView(m, e, l, lux) {
+function shortName(hass, id) {
+  const st = hass.states[id];
+  const n = String((st && st.attributes.friendly_name) || id);
+  const ent = (hass.entities || {})[id];
+  const dev = ent && (hass.devices || {})[ent.device_id];
+  const dn = dev ? (dev.name_by_user || dev.name || "") : "";
+  return dn && n.startsWith(dn) ? n.slice(dn.length).trim() || n : n;
+}
+
+function appliancesView(m, e, l, lux, hass) {
   const sections = [];
   if (!m.learning) {
     sections.push({ type: "grid", cards: [heading(T(l, "learning_off"), "mdi:brain"),
       { type: "markdown", content: T(l, "learning_off_text") }] });
   } else {
     const named = m.appliances.length
-      ? grid2(m.appliances.map((id) => lux ? luxAppliance(id, m.title, l) : {
-        type: "tile", entity: id, vertical: true, state_content: ["state", "energy_today_kwh"] }))
+      ? grid2(m.appliances.map((id) => lux ? { ...luxAppliance(id, l), name: shortName(hass, id) } : {
+        type: "tile", entity: id, name: shortName(hass, id), vertical: true, state_content: ["state", "energy_today_kwh"] }))
       : { type: "markdown", content: T(l, "none_named") };
     sections.push({ type: "grid", cards: [heading(T(l, "running"), "mdi:home-lightning-bolt"), named] });
 
@@ -354,12 +376,13 @@ function appliancesView(m, e, l, lux) {
     const list = e.nilm_unknown ? {
       type: "markdown",
       content: `{% set ev = state_attr('${e.nilm_unknown}', 'events') or [] %}{% if not ev %}${T(l, "no_unknown")}{% else %}` +
-        `| # | | kW | ${T(l, "phase_short")} | |\n|---:|---|---:|:---:|---|\n` +
+        `| # | ${T(l, "when")} | kW | ${T(l, "phase_short")} | ${T(l, "suggestion")} |\n|---:|---|---:|:---:|---|\n` +
         `{% for x in ev %}| {{ x.id }} | {{ (x.start | as_datetime | as_local).strftime('%-d.%-m %H:%M') }} | ` +
         `{{ ('%.1f' | format(x.power_w / 1000)) | replace('.', '${dc}') }} | {{ x.phases }} | {{ x.suggestion or '' }} |\n{% endfor %}{% endif %}`,
     } : null;
-    const naming = [heading(T(l, "name_events"), "mdi:tag-text")];
+    const naming = [];
     if (e.nilm_pick) {
+      naming.push(heading(T(l, "name_events"), "mdi:tag-text"));
       naming.push({ type: "markdown", content: T(l, "unknown_help") });
       naming.push({ type: "entities", show_header_toggle: false, entities: [
         { entity: e.nilm_pick, name: T(l, "pick") },
@@ -377,7 +400,7 @@ function appliancesView(m, e, l, lux) {
     if (list) naming.push(heading(T(l, "unknown"), "mdi:help-circle-outline"), list);
     sections.push({ type: "grid", cards: naming });
   }
-  return { title: T(l, "appliances"), path: "apparater", icon: "mdi:washing-machine", type: "sections", max_columns: 2, sections };
+  return { title: T(l, "appliances"), path: "apparater", type: "sections", max_columns: 2, sections };
 }
 
 function techView(m, e, l, lux) {
@@ -448,29 +471,29 @@ function techView(m, e, l, lux) {
   }
   const sections = [{ type: "grid", cards: left }];
   if (right.length) sections.push({ type: "grid", cards: right });
-  return { title: T(l, "tech"), path: "teknik", icon: "mdi:chip", type: "sections", max_columns: 2, sections };
+  return { title: T(l, "tech"), path: "teknik", type: "sections", max_columns: 2, sections };
 }
 
-function diagnosticsView(m, e, l) {
-  const tiles = (ids, names) => grid3(ids.map((id, i) => id && ({ type: "tile", entity: id, name: names[i] })).filter(Boolean));
-  const left = [heading(T(l, "connection"), "mdi:lan-connect")];
-  const conn = [e.conf_online, e.conf_v, e.ip_address, e.conf_wifi_ssid].filter(Boolean);
-  if (conn.length) left.push(grid2(conn.map((id) => ({ type: "tile", entity: id }))));
-  if (e.conf_online) left.push({ type: "history-graph", title: T(l, "cloud_7d"), hours_to_show: 168, entities: [e.conf_online] });
-  left.push(heading(T(l, "voltage"), "mdi:flash-triangle"), tiles([e.u_0, e.u_1, e.u_2], ["L1", "L2", "L3"]));
-  const right = [heading(T(l, "current"), "mdi:current-ac"),
-    tiles([e.i_0, e.i_1, e.i_2], ["L1", "L2", "L3"]),
-    tiles([e.max_i_0, e.max_i_1, e.max_i_2], ["Max L1", "Max L2", "Max L3"]),
-    heading(T(l, "energy"), "mdi:lightning-bolt"),
-    grid2([e.ic && { type: "tile", entity: e.ic, name: T(l, "import_total") },
-      e.ec && { type: "tile", entity: e.ec, name: T(l, "export_total") },
-      e.peak_pi && { type: "tile", entity: e.peak_pi, name: T(l, "peak_import") }].filter(Boolean))];
-  const info = ["conf_v", "serial_number", "mac_address", "conf_fuse", "ip_address", "conf_wifi_ssid", "conf_channel",
-    "conf_timezone", "ts"].map((k) => e[k]).filter(Boolean);
-  const sections = [{ type: "grid", cards: left }, { type: "grid", cards: right }];
-  if (info.length) sections.push({ type: "grid", cards: [heading(T(l, "device_info"), "mdi:information-outline"),
-    { type: "entities", show_header_toggle: false, entities: info }] });
-  return { title: T(l, "diagnostics"), path: "diagnostik", icon: "mdi:stethoscope", type: "sections", max_columns: 3, sections };
+function diagnosticsView(m, e, l, hass) {
+  const rows = (keys) => keys.filter((k) => e[k]).map((k) => ({ entity: e[k], name: T(l, `n_${k}`) }));
+  const list = (keys) => ({ type: "entities", show_header_toggle: false, state_color: true, entities: rows(keys) });
+  const left = [heading(T(l, "connection"), "mdi:lan-connect"),
+    list(["conf_online", "conf_v", "ip_address", "conf_wifi_ssid"])];
+  if (e.conf_online) left.push({ type: "history-graph", title: T(l, "cloud_7d"), hours_to_show: 168,
+    entities: [{ entity: e.conf_online, name: T(l, "n_conf_online") }] });
+  const dc = l === "en" ? "." : ",";
+  const v = (k) => e[k] ? `{{ (states('${e[k]}') | float(0) | round(1) | string) | replace('.', '${dc}') }}` : "–";
+  const right = [heading(T(l, "phases_tbl"), "mdi:sine-wave"), { type: "markdown", content:
+    `| | V | A | ${T(l, "max")} A |\n|---|---:|---:|---:|\n` +
+    [0, 1, 2].map((i) => `| **L${i + 1}** | ${v(`u_${i}`)} | ${v(`i_${i}`)} | ${v(`max_i_${i}`)} |`).join("\n") },
+  heading(T(l, "energy"), "mdi:lightning-bolt"),
+  { type: "entities", show_header_toggle: false, entities: [
+    e.ic && { entity: e.ic, name: T(l, "import_total") }, e.ec && { entity: e.ec, name: T(l, "export_total") },
+    e.peak_pi && { entity: e.peak_pi, name: T(l, "peak_import") }].filter(Boolean) }];
+  const sections = [{ type: "grid", cards: left }, { type: "grid", cards: right },
+    { type: "grid", cards: [heading(T(l, "device_info"), "mdi:information-outline"),
+      list(["serial_number", "mac_address", "conf_fuse", "conf_channel", "conf_timezone", "ts"])] }];
+  return { title: T(l, "diagnostics"), path: "diagnostik", type: "sections", max_columns: 3, sections };
 }
 
 async function defined(tag, ms) {
@@ -481,7 +504,7 @@ async function defined(tag, ms) {
 
 class CozifyHanDashboardStrategy extends HTMLElement {
   static async generate(config, hass) {
-    const l = lang(hass);
+    const l = lang(hass, config.language);
     let meters = [];
     try {
       meters = (await hass.callWS({ type: `${DOMAIN}/dashboard` })).meters || [];
@@ -496,8 +519,8 @@ class CozifyHanDashboardStrategy extends HTMLElement {
     const lux = config.luxury !== false && await defined("button-card", 1500);
     const apex = lux && await defined("apexcharts-card", 500);
     const fuse = parseFloat((hass.states[e.conf_fuse] || {}).state) || 25;
-    const views = [overview(m, e, l, lux, apex, fuse, hass), appliancesView(m, e, l, lux)];
-    if (config.advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l));
+    const views = [overview(m, e, l, lux, apex, fuse, hass), appliancesView(m, e, l, lux, hass)];
+    if (config.advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass));
     return { title: meters.length > 1 ? m.title : "Cozify HAN (dev)", views };
   }
 
@@ -521,12 +544,14 @@ class CozifyHanStrategyEditor extends HTMLElement {
       });
       this.appendChild(this._form);
     }
-    const l = lang(this._hass);
+    const l = lang(this._hass, this._config.language);
     this._form.hass = this._hass;
     this._form.data = { advanced: false, luxury: true, ...this._config };
     this._form.schema = [
       { name: "advanced", selector: { boolean: {} } },
       { name: "luxury", selector: { boolean: {} } },
+      { name: "language", selector: { select: { mode: "dropdown", options: [
+        { value: "sv", label: "Svenska" }, { value: "fi", label: "Suomi" }, { value: "en", label: "English" }] } } },
       { name: "entry_id", selector: { config_entry: { integration: DOMAIN } } },
     ];
     this._form.computeLabel = (s) => T(l, `opt_${s.name}`);
