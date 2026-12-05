@@ -116,6 +116,8 @@ class NilmRuntime:
         self.naming: dict = {"cycle_id": None, "name": "", "category": "other"}
         self.stats: dict = {}
         self._stats_at = 0.0
+        self._reliability_at = 0.0
+        self._unreliable_logged: set[str] = set()
         self._skipped: set[int] = set()   # events the user skipped for now
 
     # --- masking of loads we already know (e.g. EV chargers) --------------
@@ -265,8 +267,18 @@ class NilmRuntime:
             self.engine.late_hint(eid, onset)
 
     # --- what the learning is doing (for the Teknik view) ----------------------
+    def refresh_reliability(self) -> None:
+        """Executor: hints only from devices the meter answers (checked over the last 30 days)."""
+        unreliable = self.engine.update_reliability(_now() - 30 * 86400)
+        if unreliable != self._unreliable_logged:
+            self._unreliable_logged = set(unreliable)
+            _LOGGER.info("Appliance learning ignores %s devices the meter never reacts to", len(unreliable))
+
     def refresh_stats(self) -> None:
         """Executor: a compact summary for the learning status sensor."""
+        if _now() - self._reliability_at > 600:
+            self._reliability_at = _now()
+            self.refresh_reliability()
         kinds: dict[str, int] = {}
         for k in self._kind.values():
             kinds[k] = kinds.get(k, 0) + 1
@@ -305,6 +317,7 @@ class NilmRuntime:
             "metered": metered,
             "subtracted_w": round(sum(m.watts for m in self.meters.subtracted())),
             "hints": hints,
+            "unreliable": sorted(self.engine.unreliable),
             "named_appliances": sorted(self.appliances()),
             "model_loaded": self.engine.model is not None,
             "last_history": self.last_history,

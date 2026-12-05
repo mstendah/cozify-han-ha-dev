@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.12.1 – 2026-12-05
+
+The appliance learning now ignores devices that the meter never reacts to. A device in another building, or one with no load behind it, used to be suggested as the cause of events ("LV"). Now only devices whose changes are followed by a power event on this meter are used, so it works in every home without any setup.
+
+**Do I need to do anything?** No. The check runs by itself and needs about a day of data. Devices you list yourself under *Devices that give hints* are always used.
+
+<details>
+<summary>Technical details</summary>
+
+- For each followed device the integration counts its changes in the last 30 days and how many had a power event within 15 seconds. A device with at least 30 changes and a power event next to fewer than 8 % of them is left out as a hint source. The check is repeated every 10 minutes and is shown as `unreliable` in the attributes of the learning status sensor.
+- The hint counts already learned stay; they are only not used while the device is left out.
+- 1 new test (103 in all).
+
+</details>
+
 ## 1.12.0 – 2026-12-05
 
 Naming appliances is now one question at a time. The *Appliances* tab shows the event it most wants to know about (when it happened, how many kW, how long it ran and, if a device changed at the same moment, what it probably was), with a name field and three buttons: **Name it**, **Not now** and **Ignore**. The next event follows by itself. Temperature sensors of fridges, freezers and the sauna now suggest their own name ("Kitchen fridge") instead of the name of the room.

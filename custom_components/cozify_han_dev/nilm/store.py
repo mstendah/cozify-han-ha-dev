@@ -248,6 +248,15 @@ class Store:
         return self.db.execute("SELECT * FROM context WHERE ts BETWEEN ? AND ?",
                                (ts - window, ts + window)).fetchall()
 
+    @_locked
+    def reliability(self, since: float, window: float = 15.0) -> dict[str, tuple[int, int]]:
+        """For each device: (changes seen, changes that had a power event within `window` seconds)."""
+        rows = self.db.execute(
+            "SELECT entity, COUNT(*) AS total, SUM(EXISTS(SELECT 1 FROM cycles c"
+            " WHERE c.start BETWEEN context.ts - ? AND context.ts + ?)) AS hits"
+            " FROM context WHERE ts >= ? GROUP BY entity", (window, window, since)).fetchall()
+        return {r["entity"]: (r["total"], r["hits"] or 0) for r in rows}
+
     # --- what tends to happen together -----------------------------------
     @_locked
     def add_assoc(self, bucket: str, entities: set[str]) -> None:
