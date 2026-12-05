@@ -4,6 +4,26 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.11.0 – 2026-12-05
+
+What the electricity really costs. The Cozify HAN reports the energy price; your bill also has the seller's margin on the spot price, the transfer price (flat, day/night or seasonal), the electricity tax and monthly fees. Enter them once and the integration shows the total price, the cost today and this month, the cost of each recognised appliance, and when electricity is cheapest.
+
+**Do I need to do anything?** To see the real price and cost, open **Settings → Devices & services → Cozify HAN (dev) → Configure → Price and tariffs** and fill in the figures from your electricity contract and your grid company, VAT included. Without them everything works as before and the cost is counted at the HAN's price. *Configure* now starts with a choice between *Integration* (the settings as before) and *Price and tariffs*.
+
+<details>
+<summary>Technical details</summary>
+
+- New sensors: `Total Electricity Price` (c/kWh; attributes `energy`, `margin`, `transfer`, `tax`, `tariff` and all known slots as total prices in `prices`), `Total Electricity Price Per kWh` (EUR/kWh, to pick as the price in the Energy dashboard), `Electricity Cost Today` and `Electricity Cost This Month` (each new kWh of the import counter at the total price of that moment; kept over restarts; the month includes the monthly fees spread over its days), `Cheapest Period Start` (the cheapest run of N hours still to come) and, with a day/night or seasonal tariff, `Current Tariff` (`day`, `night`, `winter_day`, `other_time`).
+- New binary sensor `Cheap Electricity Now`: on during the N cheapest hours of the day by the total price (N is *Cheap hours per day*, default 6).
+- Settings (*Price and tariffs*): margin on the spot price (not used with a fixed price), transfer tariff with its prices, daytime hours (default 7–22) and winter season (default 1.11–31.3), electricity tax, the two monthly fees, cheap hours, and the low and high price limits used for the colours on the dashboard (default 10 and 20 c/kWh).
+- Seasonal tariff: winter day is the winter season, Monday to Saturday, in the daytime hours; everything else is other time. Public holidays are not handled.
+- Appliances: each named appliance has `cost_today` (each cycle at the total price of the time it started) and `currency` as attributes.
+- Dashboard: the price is the total price, with the tariff under it; the power tile shows the cost today; appliance tiles show energy and cost; a "Cheap electricity now" chip at the top; *Technology* has a *Price and cost* panel with the parts of the price, the costs and the cheapest period; the price colours follow your limits.
+- `pricing.py` holds the arithmetic without Home Assistant; 21 new tests (97 in all).
+- Not in this version: cost per appliance for the month, and Swedish power tariffs (a fee on the month's highest hourly power).
+
+</details>
+
 ## 1.10.0 – 2026-12-05
 
 The ready-made dashboard is calmer, shorter and more luxurious, after a full test on a phone and a computer, and it now looks like the Cozify Hub dashboard. At the very top, a flame and the name of every appliance that is running, and a chip when the meter or the live stream has stopped. Appliances are compact glowing tiles, three per row on a phone. Naming shows the events worth naming in a glass panel, and the category is worked out from the name. *Technology* and *Diagnostics* are glass panels with coloured status dots, and *Needs attention* glows red or green.

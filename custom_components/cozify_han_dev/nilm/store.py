@@ -124,14 +124,21 @@ class Store:
         return out
 
     @_locked
-    def energy_by_label(self, since: float) -> dict[str, float]:
-        """Rough energy per label (Wh) from labelled cycles: on-step power x duration."""
-        out: dict[str, float] = {}
+    def labelled_cycles(self, since: float) -> list[tuple[str, float, float]]:
+        """(label, rough energy in Wh, start) of each labelled cycle: on-step power x duration."""
+        out = []
         for r in self.db.execute(
                 "SELECT label, dp1, dp2, dp3, start, end FROM cycles WHERE label IS NOT NULL"
                 " AND end IS NOT NULL AND start>=?", (since,)):
             w = abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"])
-            out[r["label"]] = out.get(r["label"], 0.0) + w * (r["end"] - r["start"]) / 3600.0
+            out.append((r["label"], w * (r["end"] - r["start"]) / 3600.0, r["start"]))
+        return out
+
+    def energy_by_label(self, since: float) -> dict[str, float]:
+        """Rough energy per label (Wh) since a time."""
+        out: dict[str, float] = {}
+        for label, wh, _ in self.labelled_cycles(since):
+            out[label] = out.get(label, 0.0) + wh
         return out
 
     # --- personal signatures -------------------------------------------

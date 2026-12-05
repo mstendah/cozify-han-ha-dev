@@ -90,6 +90,10 @@ class NilmRuntime:
         self._replaying = False
         # Per named appliance: latest cycle and energy today (for the appliance entities)
         self.seen: dict[str, dict] = store.last_by_label()
+        # Set by the sensor platform: total price (c/kWh) at a timestamp, and the currency
+        self.price_at = None
+        self.currency = None
+        self.cost_today: dict[str, float] = {}
         self.energy_today: dict[str, float] = {}
         self._energy_day: str | None = None
         self.refresh_energy()
@@ -320,7 +324,15 @@ class NilmRuntime:
     def refresh_energy(self) -> None:
         """Energy today per named appliance (run in the executor)."""
         midnight = dt_util.start_of_local_day().timestamp()
-        self.energy_today = {k: round(v / 1000.0, 3) for k, v in self.store.energy_by_label(midnight).items()}
+        energy: dict[str, float] = {}
+        cost: dict[str, float] = {}
+        for label, wh, start in self.store.labelled_cycles(midnight):
+            energy[label] = energy.get(label, 0.0) + wh
+            price = self.price_at(start) if self.price_at else None
+            if price is not None:       # each cycle at the price of the time it started
+                cost[label] = cost.get(label, 0.0) + wh / 1000.0 * price / 100.0
+        self.energy_today = {k: round(v / 1000.0, 3) for k, v in energy.items()}
+        self.cost_today = {k: round(v, 3) for k, v in cost.items()}
         self._energy_day = dt_util.now().date().isoformat()
 
     async def async_appliances_changed(self) -> None:

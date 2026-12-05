@@ -68,6 +68,11 @@ const STR = {
     stream_err: "Live stream: {0}", meter_err: "The meter does not answer", followed_more: "{0} more devices followed, not yet used",
     hint_auto: "names automatically", phases_w: "Phases", fuse_w: "fuse", kw_axis: "kW", price_axis: "c/kWh",
     status_w: "Status", ip_w: "IP address",
+    cheap_chip: "Cheap electricity now", price_panel: "Price and cost", p_energy: "Energy", p_spot: "Spot", p_margin: "Margin",
+    p_transfer: "Transfer", p_tax: "Tax", p_total: "Total now", cost_today: "Cost today", cost_month: "Cost this month",
+    fees_incl: "of which fixed fees", cheapest: "Cheapest {0} h start", tariff_w: "Tariff",
+    t_flat: "Flat", t_day: "Day", t_night: "Night", t_winter_day: "Winter day", t_other_time: "Other time",
+    price_setup: "Add transfer, tax and margin under Settings → Devices & services → Cozify HAN (dev) → Configure → Price and tariffs to see the real price and cost.",
     strategy_desc: "Power, price, phases and the appliances it recognises. Switch on Advanced for technology and diagnostics.",
   },
   sv: {
@@ -119,6 +124,11 @@ const STR = {
     stream_err: "Liveström: {0}", meter_err: "Mätaren svarar inte", followed_more: "{0} enheter till följs, används inte än",
     hint_auto: "döper automatiskt", phases_w: "Faser", fuse_w: "säkring", kw_axis: "kW", price_axis: "c/kWh",
     status_w: "Status", ip_w: "IP-adress",
+    cheap_chip: "Billig el nu", price_panel: "Pris och kostnad", p_energy: "Energi", p_spot: "Spot", p_margin: "Marginal",
+    p_transfer: "Överföring", p_tax: "Skatt", p_total: "Totalt nu", cost_today: "Kostnad i dag", cost_month: "Kostnad denna månad",
+    fees_incl: "varav fasta avgifter", cheapest: "Billigaste {0} h börjar", tariff_w: "Tariff",
+    t_flat: "Allmän", t_day: "Dag", t_night: "Natt", t_winter_day: "Vinterdag", t_other_time: "Övrig tid",
+    price_setup: "Lägg till överföring, skatt och marginal under Inställningar → Enheter och tjänster → Cozify HAN (dev) → Konfigurera → Pris och tariffer för att se verkligt pris och kostnad.",
     strategy_desc: "Effekt, pris, faser och apparaterna den känner igen. Slå på Avancerat för teknik och diagnostik.",
   },
   fi: {
@@ -170,6 +180,11 @@ const STR = {
     stream_err: "Livevirta: {0}", meter_err: "Mittari ei vastaa", followed_more: "{0} muuta laitetta seurataan, ei vielä käytössä",
     hint_auto: "nimeää automaattisesti", phases_w: "Vaiheet", fuse_w: "sulake", kw_axis: "kW", price_axis: "c/kWh",
     status_w: "Tila", ip_w: "IP-osoite",
+    cheap_chip: "Halpaa sähköä nyt", price_panel: "Hinta ja kustannus", p_energy: "Energia", p_spot: "Pörssi", p_margin: "Marginaali",
+    p_transfer: "Siirto", p_tax: "Vero", p_total: "Yhteensä nyt", cost_today: "Kustannus tänään", cost_month: "Kustannus tässä kuussa",
+    fees_incl: "josta kiinteät maksut", cheapest: "Halvin {0} h alkaa", tariff_w: "Tariffi",
+    t_flat: "Yleis", t_day: "Päivä", t_night: "Yö", t_winter_day: "Talvipäivä", t_other_time: "Muu aika",
+    price_setup: "Lisää siirto, vero ja marginaali kohdassa Asetukset → Laitteet ja palvelut → Cozify HAN (dev) → Määritä → Hinta ja tariffit, niin näet todellisen hinnan ja kustannuksen.",
     strategy_desc: "Teho, hinta, vaiheet ja tunnistetut laitteet. Valitse Edistynyt nähdäksesi tekniikan ja diagnostiikan.",
   },
 };
@@ -397,20 +412,24 @@ const full = (card) => ({ ...card, grid_options: { columns: "full", rows: "auto"
 // The very top: a flame and the name of every appliance that is running (no watts), and one red
 // chip when the meter or the live stream has stopped. Both disappear when there is nothing to say.
 // The legend dot shows the series colour, not the thresholds: use the colour of the price now.
-function priceColor(hass, pr) {
+function priceColor(hass, pr, lo, hi) {
   const v = parseFloat((hass.states[pr] || {}).state);
-  return Number.isNaN(v) || v < 10 ? "#66bb6a" : v < 20 ? "#ffa726" : "#ef5350";
+  return Number.isNaN(v) || v < lo ? "#66bb6a" : v < hi ? "#ffa726" : "#ef5350";
 }
+const comma_of = (l) => (l === "en" ? "." : ",");
+const tariffNames = (l) => Object.fromEntries(["flat", "day", "night", "winter_day", "other_time"].map((k) => [k, T(l, "t_" + k)]));
 
 function statusChips(m, e, l, hass, advanced) {
   const cards = [];
   const apps = m.appliances.map((id) => ({ id, n: esc(shortName(hass, id)) }));
-  if (apps.length) {
-    cards.push(chipCard({ update: apps.map((a) => a.id),
-      visibility: [{ condition: "or", conditions: apps.map((a) => ({ condition: "state", entity: a.id, state: "on" })) }], htmlJs: `
-      const A = ${JSON.stringify(apps)};
-      const on = A.filter((a) => (states[a.id] || {}).state === 'on').map((a) => a.n);
-      return on.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px">' + on.map((n) => ${chipHtml("255,112,67", "mdi:fire", "n")}).join('') + '</div>' : '';` }));
+  const lit = [...apps.map((a) => a.id), ...(e.cheap_now ? [e.cheap_now] : [])];
+  if (lit.length) {
+    cards.push(chipCard({ update: lit,
+      visibility: [{ condition: "or", conditions: lit.map((id) => ({ condition: "state", entity: id, state: "on" })) }], htmlJs: `
+      const A = ${JSON.stringify(apps)}, cheap = ${JSON.stringify(e.cheap_now || null)};
+      const chips = A.filter((a) => (states[a.id] || {}).state === 'on').map((a) => ${chipHtml("255,112,67", "mdi:fire", "a.n")});
+      if (cheap && (states[cheap] || {}).state === 'on') chips.push(${chipHtml("102,187,106", "mdi:piggy-bank-outline", `'${T(l, "cheap_chip")}'`)});
+      return chips.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px">' + chips.join('') + '</div>' : '';` }));
   }
   const watch = [e.pi_0, e.data_source].filter(Boolean);
   if (watch.length) {
@@ -429,8 +448,13 @@ function statusChips(m, e, l, hass, advanced) {
   return cards;
 }
 
+const CURRENCY = { EUR: "€", SEK: "kr", NOK: "kr", DKK: "kr", USD: "$", GBP: "£" };
+
 function overview(m, e, l, lux, apex, fuse, hass, advanced) {
-  const pr = e.price_current;
+  const pr = e.price_total || e.price_current;     // the total price from 1.11.0
+  const P = m.pricing || { low: 10, high: 20 };
+  const lo = Number(P.low) || 10, hi = Number(P.high) > lo ? Number(P.high) : lo * 2;
+  const money = `((v, u) => v.toFixed(2).replace('.', '${comma_of(l)}') + ' ' + (${JSON.stringify(CURRENCY)}[u] || u || ''))`;
   const phases = [e.i_0, e.i_1, e.i_2].filter(Boolean);
   const comma = l === "en" ? "." : ",";
   const top = lux ? statusChips(m, e, l, hass, advanced) : [];  // across the whole width
@@ -441,13 +465,17 @@ function overview(m, e, l, lux, apex, fuse, hass, advanced) {
       entity: e.pi_0, name: T(l, "power_now"), icon: "mdi:flash",
       valueJs: "parseFloat(entity.state) || 0",
       textJs: `((parseFloat(entity.state) || 0) / 1000).toFixed(2).replace('.', '${comma}') + ' kW'`,
+      update: [e.pi_0, e.cost_today].filter(Boolean),
+      subJs: e.cost_today ? `(() => { const s = states['${e.cost_today}']; const v = s ? parseFloat(s.state) : NaN; ` +
+        `return Number.isNaN(v) ? '' : ${money}(v, s.attributes.unit_of_measurement) + ' ${T(l, "today_w")}'; })()` : null,
       zones: [[1500, "102,187,106"], [5000, "255,179,0"], [1e12, "239,83,80"]] }));
     if (pr) hero.push(luxStat({
       entity: pr, name: T(l, "price_now"), icon: "mdi:cash",
       valueJs: "parseFloat(entity.state) || 0",
       textJs: `(parseFloat(entity.state) || 0).toFixed(1).replace('.', '${comma}') + ' c'`,
-      subJs: "entity.attributes.unit_of_measurement || ''",
-      zones: [[10, "102,187,106"], [20, "255,179,0"], [1e12, "239,83,80"]] }));
+      subJs: P.tariffs ? `(${JSON.stringify(tariffNames(l))}[entity.attributes.tariff] || '') + ' · ' + (entity.attributes.unit_of_measurement || '')`
+        : "entity.attributes.unit_of_measurement || ''",
+      zones: [[lo, "102,187,106"], [hi, "255,179,0"], [1e12, "239,83,80"]] }));
     if (phases.length) {
       const max = `Math.max(...${JSON.stringify(phases)}.map(id => parseFloat((states[id] || {}).state) || 0))`;
       hero.push(luxStat({
@@ -462,9 +490,12 @@ function overview(m, e, l, lux, apex, fuse, hass, advanced) {
     const hero = [];
     if (e.pi_0) hero.push({ type: "gauge", entity: e.pi_0, name: T(l, "power_now"), min: 0, max: 11000, needle: true,
       segments: [{ from: 0, color: "#66bb6a" }, { from: 1500, color: "#ffa726" }, { from: 5000, color: "#ef5350" }] });
-    if (pr) hero.push({ type: "gauge", entity: pr, name: T(l, "price_now"), min: 0, max: 40, needle: true,
-      segments: [{ from: 0, color: "#66bb6a" }, { from: 10, color: "#ffa726" }, { from: 20, color: "#ef5350" }] });
+    if (pr) hero.push({ type: "gauge", entity: pr, name: T(l, "price_now"), min: 0, max: hi * 2, needle: true,
+      segments: [{ from: 0, color: "#66bb6a" }, { from: lo, color: "#ffa726" }, { from: hi, color: "#ef5350" }] });
     if (hero.length) top.push(full(grid2(hero)));
+    const costs = [e.cost_today && { type: "tile", entity: e.cost_today, name: T(l, "cost_today") },
+      e.cost_month && { type: "tile", entity: e.cost_month, name: T(l, "cost_month") }].filter(Boolean);
+    if (costs.length) top.push(full(grid2(costs)));
   }
   if (phases.length) {
     cards.push(heading(T(l, "phases"), "mdi:sine-wave"));
@@ -486,10 +517,10 @@ function overview(m, e, l, lux, apex, fuse, hass, advanced) {
       series: [
         { entity: e.pi_0, name: T(l, "power_now"), unit: "kW", yaxis_id: "p", show: { legend_value: false }, type: "area", curve: "smooth", color: "#ffb300",
           opacity: 0.25, stroke_width: 1.8, transform: "return x / 1000;", group_by: { func: "avg", duration: "5min" } },
-        { entity: pr, name: T(l, "price_now"), unit: "c/kWh", yaxis_id: "c", show: { legend_value: false }, type: "line", curve: "stepline", color: priceColor(hass, pr),
+        { entity: pr, name: T(l, "price_now"), unit: "c/kWh", yaxis_id: "c", show: { legend_value: false }, type: "line", curve: "stepline", color: priceColor(hass, pr, lo, hi),
           stroke_width: 2, extend_to: false,
           data_generator: "return (entity.attributes.prices || []).map(p => [p[0], Number(p[1])]);",
-          color_threshold: [{ value: 0, color: "#66bb6a" }, { value: 10, color: "#ffa726" }, { value: 20, color: "#ef5350" }] },
+          color_threshold: [{ value: 0, color: "#66bb6a" }, { value: lo, color: "#ffa726" }, { value: hi, color: "#ef5350" }] },
       ] }));
   } else if (e.pi_0) {
     charts.push(full({ type: "history-graph", title: T(l, "power_24h"), hours_to_show: 24,
@@ -522,8 +553,10 @@ function luxAppliancesView(m, e, l, hass) {
       entity: id, name: shortName(hass, id),
       rgbJs: "(['heating', 'sauna'].includes(entity.attributes.category) ? '255,112,67' : '255,179,0')",
       onJs: "entity.state === 'on'",
-      stJs: `entity.state === 'on' ? '${T(l, "running_w")}' : (Number(entity.attributes.energy_today_kwh) > 0.05 ? ` +
-        `Number(entity.attributes.energy_today_kwh).toFixed(1).replace('.', '${comma}') + ' kWh ${T(l, "today_w")}' : '${T(l, "off_w")}')` }))
+      stJs: `(() => { const a = entity.attributes; const kwh = Number(a.energy_today_kwh) || 0; const c = Number(a.cost_today);
+        const cost = c >= 0.005 ? ' · ' + c.toFixed(2).replace('.', '${comma}') + ' ' + (${JSON.stringify(CURRENCY)}[a.currency] || a.currency || '') : '';
+        if (entity.state === 'on') return '${T(l, "running_w")}' + cost;
+        return kwh > 0.05 ? kwh.toFixed(1).replace('.', '${comma}') + ' kWh' + (cost || ' ${T(l, "today_w")}') : '${T(l, "off_w")}'; })()` }))
     : [{ type: "markdown", content: T(l, "none_named") }];
   sections.push({ type: "grid", cards: [heading(T(l, "running"), "mdi:home-lightning-bolt"), ...named] });
 
@@ -625,6 +658,28 @@ function luxTechView(m, e, l) {
   const left = [heading(T(l, "integration"), "mdi:puzzle")];
   const buttons = techButtons(m, e, l);
   if (buttons.length) left.push(grid2(buttons));
+  if (e.price_total) {
+    const ids = [e.price_total, e.cost_today, e.cost_month, e.cheapest_period_start].filter(Boolean);
+    const P = m.pricing || {};
+    left.push(heading(T(l, "price_panel"), "mdi:cash-multiple"));
+    left.push(luxPanel({ entity: e.price_total, update: ids, rgbJs: `(() => { const v = num(st('${e.price_total}')); return v === null ? GREY : v < ${Number(P.low) || 10} ? GREEN : v < ${Number(P.high) || 20} ? AMBER : RED; })()`, htmlJs: `
+      const A = (states['${e.price_total}'] || {}).attributes || {};
+      const TN = ${JSON.stringify(tariffNames(l))}; const CUR = ${JSON.stringify(CURRENCY)};
+      const c = (v) => v === null || v === undefined ? '–' : Number(v).toFixed(2).replace('.', '${comma}') + ' c';
+      const money = (id) => { const s = id && states[id]; const v = s ? parseFloat(s.state) : NaN;
+        return Number.isNaN(v) ? '–' : v.toFixed(2).replace('.', '${comma}') + ' ' + (CUR[s.attributes.unit_of_measurement] || s.attributes.unit_of_measurement || ''); };
+      let out = line(BLUE, '<b>${T(l, "p_total")}</b>', '<b>' + c(num(st('${e.price_total}'))) + '</b>');
+      out += line(GREY, A.spot_pricing ? '${T(l, "p_spot")}' : '${T(l, "p_energy")}', c(A.energy));
+      if (A.margin) out += line(GREY, '${T(l, "p_margin")}', c(A.margin));
+      if (A.transfer) out += line(GREY, '${T(l, "p_transfer")}' + (A.tariff && A.tariff !== 'flat' ? ' · ' + (TN[A.tariff] || A.tariff) : ''), c(A.transfer));
+      if (A.tax) out += line(GREY, '${T(l, "p_tax")}', c(A.tax));
+      ${e.cost_today ? `out += line(AMBER, '${T(l, "cost_today")}', money('${e.cost_today}'));` : ""}
+      ${e.cost_month ? `{ const f = at('${e.cost_month}', 'fixed_fees'); out += line(AMBER, '${T(l, "cost_month")}' + (f ? '<br>' + muted('${T(l, "fees_incl")} ' + Number(f).toFixed(2).replace('.', '${comma}')) : ''), money('${e.cost_month}')); }` : ""}
+      ${e.cheapest_period_start ? `{ const s = st('${e.cheapest_period_start}'); const h = at('${e.cheapest_period_start}', 'hours');
+        if (s && s !== 'unknown' && s !== 'unavailable') out += line(GREEN, '${T(l, "cheapest")}'.replace('{0}', h), when(s) + '<br>' + muted(c(at('${e.cheapest_period_start}', 'average_price')))); }` : ""}
+      if (!A.configured) out += '<div style="padding-top:6px">' + muted('${T(l, "price_setup")}') + '</div>';
+      return out;` }));
+  }
   const d = e.data_source;
   if (m.sse && d) {
     const ST = Object.fromEntries(["connected", "unsupported", "error", "starting", "stopped"].map((k) => [k, T(l, "st_" + k)]));

@@ -158,6 +158,9 @@ async def test_category_is_guessed_from_the_name(hass, mock_han, tmp_path):
     await _press(hass, LABEL)
     await hass.async_block_till_done()
     assert rt.appliances() == {"Vattenkokare": "kitchen"}
+    attrs = hass.states.get("binary_sensor.cozify_han_dev_vattenkokare").attributes
+    assert attrs["energy_today_kwh"] > 0 and attrs["currency"] == "EUR"
+    assert attrs["cost_today"] == pytest.approx(attrs["energy_today_kwh"] * 8.123456 / 100, abs=0.001)
 
 
 def test_purge_forgets_hints_of_devices_no_longer_followed(tmp_path):

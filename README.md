@@ -2,7 +2,7 @@
 
 **This is a development copy of the [official Cozify HAN integration](https://github.com/cozify/han-home-assistant)** with extra features under test (currently: the electricity price sensor and experimental appliance learning). It uses its own integration domain `cozify_han_dev` and directory `custom_components/cozify_han_dev`, so it can be installed side by side with the official integration. Entities are named `Cozify HAN Dev ...` (for example `sensor.cozify_han_dev_current_electricity_price`) and the device is shown as "... (dev)". Add it from Settings -> Devices & services -> Add integration -> "Cozify HAN (dev)". Both integrations poll the HAN, so you may want to remove one when you are done testing.
 
-Current version: **1.10.0** (based on the official 1.0.14). See [CHANGELOG.md](CHANGELOG.md) for what is new in each version.
+Current version: **1.11.0** (based on the official 1.0.14). See [CHANGELOG.md](CHANGELOG.md) for what is new in each version.
 
 [![Latest release](https://img.shields.io/github/v/release/mstendah/cozify-han-ha-dev?style=plastic&label=Latest%20release)](https://github.com/mstendah/cozify-han-ha-dev/releases)
 [![Last Commit](https://img.shields.io/github/last-commit/mstendah/cozify-han-ha-dev?style=plastic)](https://github.com/mstendah/cozify-han-ha-dev/commits/main)
@@ -42,6 +42,16 @@ strategy:
 ```
 
 The normal layout shows power, price, the busiest phase against the main fuse, consumption per day and the appliances it recognises. Unknown appliance events can be named right there. The dashboard finds the meter's entities itself and follows the integration's updates; choose *Take control* only if you want to edit it by hand.
+
+## Real price, tariffs and cost
+
+Under **Configure → Price and tariffs**, enter what the HAN's price does not include (VAT included): the seller's margin on the spot price, the transfer tariff (flat, day/night or seasonal), the electricity tax and the monthly fees. You then get:
+
+- `Total Electricity Price` (c/kWh) with its parts and all known slots as attributes, and `Total Electricity Price Per kWh` for the Energy dashboard
+- `Electricity Cost Today` and `Electricity Cost This Month`
+- `Cheap Electricity Now` (the N cheapest hours of the day) and `Cheapest Period Start`, for charging and heating automations
+- `Current Tariff` with a day/night or seasonal transfer tariff
+- the cost today of every recognised appliance
 
 ## Electricity price sensor
 

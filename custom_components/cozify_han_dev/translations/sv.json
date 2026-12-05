@@ -26,6 +26,13 @@
     "step": {
       "init": {
         "title": "Cozify HAN (dev)",
+        "menu_options": {
+          "general": "Integrationen: uppdateringsintervall, liveström, appinlärning",
+          "pricing": "Pris och tariffer: marginal, överföring, skatt, avgifter"
+        }
+      },
+      "general": {
+        "title": "Cozify HAN (dev)",
         "data": {
           "update_interval": "Uppdateringsintervall (s)",
           "prefer_sse": "Liveström (SSE) när mätaren stöder det, annars polling (experimentellt)",
@@ -42,7 +49,37 @@
           "appliance_exclude_areas": "Till exempel ett annat hus eller sommarstuga i samma Home Assistant: dess enheter mäts inte av den här HAN-mätaren.",
           "appliance_exclude_entities": "Till exempel en andra mätare för hela huset, som annars skulle dölja allt."
         }
+      },
+      "pricing": {
+        "title": "Pris och tariffer",
+        "description": "Cozify HAN rapporterar energipriset (spot eller fast) med moms. Fyll i resten av din elräkning här, inklusive moms, så visas det verkliga priset och kostnaden. Lämna ett fält på 0 om det inte gäller dig.",
+        "data": {
+          "price_margin": "Elbolagets marginal på spotpriset (c/kWh)",
+          "fee_energy_month": "Elavtalets månadsavgift",
+          "transfer_type": "Överföringstariff",
+          "transfer_price": "Överföringspris: allmän, dag eller vinterdag (c/kWh)",
+          "transfer_price_other": "Överföringspris: natt eller övrig tid (c/kWh)",
+          "transfer_day_start": "Dagtid börjar (timme)",
+          "transfer_day_end": "Dagtid slutar (timme)",
+          "transfer_winter_start": "Vintersäsongen börjar (dag.månad)",
+          "transfer_winter_end": "Vintersäsongen slutar (dag.månad)",
+          "electricity_tax": "Elskatt (c/kWh)",
+          "fee_transfer_month": "Överföringens månadsavgift",
+          "cheap_hours": "Billiga timmar per dygn",
+          "price_low": "Priset är lågt under (c/kWh)",
+          "price_high": "Priset är högt från (c/kWh)"
+        },
+        "data_description": {
+          "price_margin": "Läggs på varje spotpris. Används inte med fast pris.",
+          "transfer_type": "Allmän: ett pris. Dag/natt: två priser enligt timmarna nedan. Säsong: vinterdag (under vintersäsongen, måndag–lördag, dagtid) och övrig tid.",
+          "cheap_hours": "Billig el nu är på under så här många av dygnets billigaste timmar, och Billigaste perioden börjar hittar den billigaste sammanhängande perioden av den längden.",
+          "price_low": "Prisets färger på dashboarden."
+        }
       }
+    },
+    "error": {
+      "invalid_date": "Skriv datumet som dag.månad, till exempel 1.11",
+      "low_not_below_high": "Måste vara högre än det låga priset"
     }
   },
   "entity": {
@@ -76,6 +113,17 @@
       "nilm_ignore": {
         "name": "Ignorera händelsen"
       }
+    },
+    "sensor": {
+      "tariff": {
+        "state": {
+          "flat": "Allmän",
+          "day": "Dag",
+          "night": "Natt",
+          "winter_day": "Vinterdag",
+          "other_time": "Övrig tid"
+        }
+      }
     }
   },
   "exceptions": {
@@ -84,6 +132,15 @@
     },
     "enter_name": {
       "message": "Skriv först ett namn på apparaten."
+    }
+  },
+  "selector": {
+    "transfer_type": {
+      "options": {
+        "flat": "Allmän",
+        "day_night": "Dag och natt",
+        "season": "Säsong"
+      }
     }
   }
 }

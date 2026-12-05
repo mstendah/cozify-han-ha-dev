@@ -26,6 +26,13 @@
     "step": {
       "init": {
         "title": "Cozify HAN (dev)",
+        "menu_options": {
+          "general": "Integration: update interval, live stream, appliance learning",
+          "pricing": "Price and tariffs: margin, transfer, tax, fees"
+        }
+      },
+      "general": {
+        "title": "Cozify HAN (dev)",
         "data": {
           "update_interval": "Update interval (s)",
           "prefer_sse": "Live stream (SSE) when the HAN supports it, polling as fallback (experimental)",
@@ -42,7 +49,37 @@
           "appliance_exclude_areas": "For example another house or summer cottage in the same Home Assistant: its devices are not measured by this HAN.",
           "appliance_exclude_entities": "For example a second whole-house meter, which would hide everything."
         }
+      },
+      "pricing": {
+        "title": "Price and tariffs",
+        "description": "The Cozify HAN reports the energy price (spot or fixed) with VAT. Enter the rest of your bill here, VAT included, to see the real price and cost. Leave a field at 0 if it does not apply.",
+        "data": {
+          "price_margin": "Seller's margin on the spot price (c/kWh)",
+          "fee_energy_month": "Monthly fee of the electricity contract",
+          "transfer_type": "Transfer tariff",
+          "transfer_price": "Transfer price: flat, day or winter day (c/kWh)",
+          "transfer_price_other": "Transfer price: night or other time (c/kWh)",
+          "transfer_day_start": "Daytime starts (hour)",
+          "transfer_day_end": "Daytime ends (hour)",
+          "transfer_winter_start": "Winter season starts (day.month)",
+          "transfer_winter_end": "Winter season ends (day.month)",
+          "electricity_tax": "Electricity tax (c/kWh)",
+          "fee_transfer_month": "Monthly fee of the transfer",
+          "cheap_hours": "Cheap hours per day",
+          "price_low": "Price is low below (c/kWh)",
+          "price_high": "Price is high from (c/kWh)"
+        },
+        "data_description": {
+          "price_margin": "Added to every spot price. Not used with a fixed price.",
+          "transfer_type": "Flat: one price. Day/night: two prices by the hours below. Seasonal: winter day (in the winter season, Monday to Saturday, in the daytime hours) and other time.",
+          "cheap_hours": "Cheap Electricity Now is on during this many of the day's cheapest hours, and Cheapest Period Start finds the cheapest run of this length.",
+          "price_low": "The colours of the price on the dashboard."
+        }
       }
+    },
+    "error": {
+      "invalid_date": "Write the date as day.month, for example 1.11",
+      "low_not_below_high": "Must be higher than the low price"
     }
   },
   "entity": {
@@ -76,6 +113,17 @@
       "nilm_ignore": {
         "name": "Ignore event"
       }
+    },
+    "sensor": {
+      "tariff": {
+        "state": {
+          "flat": "Flat",
+          "day": "Day",
+          "night": "Night",
+          "winter_day": "Winter day",
+          "other_time": "Other time"
+        }
+      }
     }
   },
   "exceptions": {
@@ -84,6 +132,15 @@
     },
     "enter_name": {
       "message": "Write a name for the appliance first."
+    }
+  },
+  "selector": {
+    "transfer_type": {
+      "options": {
+        "flat": "Flat",
+        "day_night": "Day and night",
+        "season": "Seasonal"
+      }
     }
   }
 }

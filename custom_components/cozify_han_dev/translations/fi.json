@@ -26,6 +26,13 @@
     "step": {
       "init": {
         "title": "Cozify HAN (dev)",
+        "menu_options": {
+          "general": "Integraatio: päivitysväli, livevirta, laitteiden tunnistus",
+          "pricing": "Hinta ja tariffit: marginaali, siirto, vero, maksut"
+        }
+      },
+      "general": {
+        "title": "Cozify HAN (dev)",
         "data": {
           "update_interval": "Päivitysväli (s)",
           "prefer_sse": "Reaaliaikainen tietovirta (SSE), kun laite tukee sitä, muuten kysely (kokeellinen)",
@@ -42,7 +49,37 @@
           "appliance_exclude_areas": "Esimerkiksi toinen talo tai kesämökki samassa Home Assistantissa: sen laitteet eivät näy tässä HAN-mittarissa.",
           "appliance_exclude_entities": "Esimerkiksi toinen koko talon mittari, joka peittäisi kaiken."
         }
+      },
+      "pricing": {
+        "title": "Hinta ja tariffit",
+        "description": "Cozify HAN ilmoittaa energian hinnan (pörssi tai kiinteä) arvonlisäveroineen. Täytä tähän sähkölaskusi muut osat arvonlisäveroineen, niin näet todellisen hinnan ja kustannuksen. Jätä kenttä nollaksi, jos se ei koske sinua.",
+        "data": {
+          "price_margin": "Sähkönmyyjän marginaali pörssihintaan (c/kWh)",
+          "fee_energy_month": "Sähkösopimuksen kuukausimaksu",
+          "transfer_type": "Siirtotariffi",
+          "transfer_price": "Siirtohinta: yleis, päivä tai talvipäivä (c/kWh)",
+          "transfer_price_other": "Siirtohinta: yö tai muu aika (c/kWh)",
+          "transfer_day_start": "Päiväaika alkaa (tunti)",
+          "transfer_day_end": "Päiväaika päättyy (tunti)",
+          "transfer_winter_start": "Talvikausi alkaa (päivä.kuukausi)",
+          "transfer_winter_end": "Talvikausi päättyy (päivä.kuukausi)",
+          "electricity_tax": "Sähkövero (c/kWh)",
+          "fee_transfer_month": "Siirron kuukausimaksu",
+          "cheap_hours": "Halvat tunnit vuorokaudessa",
+          "price_low": "Hinta on matala alle (c/kWh)",
+          "price_high": "Hinta on korkea alkaen (c/kWh)"
+        },
+        "data_description": {
+          "price_margin": "Lisätään jokaiseen pörssihintaan. Ei käytetä kiinteän hinnan kanssa.",
+          "transfer_type": "Yleissiirto: yksi hinta. Aikasiirto: kaksi hintaa alla olevien tuntien mukaan. Kausisiirto: talvipäivä (talvikaudella, maanantaista lauantaihin, päiväaikaan) ja muu aika.",
+          "cheap_hours": "Halpa sähkö nyt on päällä näin monena vuorokauden halvimpana tuntina, ja Halvin jakso alkaa etsii halvimman yhtenäisen tämän pituisen jakson.",
+          "price_low": "Hinnan värit dashboardilla."
+        }
       }
+    },
+    "error": {
+      "invalid_date": "Kirjoita päivämäärä muodossa päivä.kuukausi, esimerkiksi 1.11",
+      "low_not_below_high": "Oltava suurempi kuin matala hinta"
     }
   },
   "entity": {
@@ -76,6 +113,17 @@
       "nilm_ignore": {
         "name": "Ohita tapahtuma"
       }
+    },
+    "sensor": {
+      "tariff": {
+        "state": {
+          "flat": "Yleis",
+          "day": "Päivä",
+          "night": "Yö",
+          "winter_day": "Talvipäivä",
+          "other_time": "Muu aika"
+        }
+      }
     }
   },
   "exceptions": {
@@ -84,6 +132,15 @@
     },
     "enter_name": {
       "message": "Kirjoita ensin laitteen nimi."
+    }
+  },
+  "selector": {
+    "transfer_type": {
+      "options": {
+        "flat": "Yleissiirto",
+        "day_night": "Aikasiirto (päivä/yö)",
+        "season": "Kausisiirto"
+      }
     }
   }
 }

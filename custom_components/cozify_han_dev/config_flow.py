@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .pricing import DEFAULTS as PRICE_DEFAULTS, TRANSFER_TYPES, parse_day_month
 from .const import DEFAULT_PREFER_SSE, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -133,15 +134,67 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
         super().__init__()
 
     async def async_step_init(self, user_input=None):
-        """Ensimmäinen vaihe asetuksissa."""
+        """Choose what to change: the integration itself, or price and tariffs."""
+        return self.async_show_menu(step_id="init", menu_options=["general", "pricing"])
+
+    def _save(self, user_input):
+        # each step changes its own settings and keeps the others
+        return self.async_create_entry(title="", data={**self.config_entry.options, **user_input})
+
+    async def async_step_pricing(self, user_input=None):
+        """Margin, transfer tariff, tax and fees: what the HAN's price does not include."""
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            for key in ("transfer_winter_start", "transfer_winter_end"):
+                try:
+                    parse_day_month(user_input[key])
+                except (ValueError, TypeError, KeyError):
+                    errors[key] = "invalid_date"
+            if user_input.get("price_low", 0) >= user_input.get("price_high", 0):
+                errors["price_high"] = "low_not_below_high"
+            if not errors:
+                return self._save(user_input)
+        o = {**PRICE_DEFAULTS, **{k: v for k, v in self.config_entry.options.items() if k in PRICE_DEFAULTS},
+             **(user_input or {})}
+
+        def price(maximum=100):
+            return selector.NumberSelector(selector.NumberSelectorConfig(
+                min=0, max=maximum, step="any", mode=selector.NumberSelectorMode.BOX))
+
+        def hour():
+            return selector.NumberSelector(selector.NumberSelectorConfig(
+                min=0, max=24, step=1, mode=selector.NumberSelectorMode.BOX))
+
+        return self.async_show_form(step_id="pricing", errors=errors, data_schema=vol.Schema({
+            vol.Optional("price_margin", default=o["price_margin"]): price(),
+            vol.Optional("fee_energy_month", default=o["fee_energy_month"]): price(1000),
+            vol.Optional("transfer_type", default=o["transfer_type"]): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=TRANSFER_TYPES, translation_key="transfer_type",
+                                              mode=selector.SelectSelectorMode.DROPDOWN)),
+            vol.Optional("transfer_price", default=o["transfer_price"]): price(),
+            vol.Optional("transfer_price_other", default=o["transfer_price_other"]): price(),
+            vol.Optional("transfer_day_start", default=o["transfer_day_start"]): hour(),
+            vol.Optional("transfer_day_end", default=o["transfer_day_end"]): hour(),
+            vol.Optional("transfer_winter_start", default=o["transfer_winter_start"]): str,
+            vol.Optional("transfer_winter_end", default=o["transfer_winter_end"]): str,
+            vol.Optional("electricity_tax", default=o["electricity_tax"]): price(),
+            vol.Optional("fee_transfer_month", default=o["fee_transfer_month"]): price(1000),
+            vol.Optional("cheap_hours", default=o["cheap_hours"]): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=1, max=23, step=1, mode=selector.NumberSelectorMode.BOX)),
+            vol.Optional("price_low", default=o["price_low"]): price(1000),
+            vol.Optional("price_high", default=o["price_high"]): price(1000),
+        }))
+
+    async def async_step_general(self, user_input=None):
+        """Update interval, live stream and appliance learning."""
+        if user_input is not None:
+            return self._save(user_input)
 
         opts = self.config_entry.options
         current_interval = opts.get("update_interval", DEFAULT_INTERVAL)
 
         return self.async_show_form(
-            step_id="init",
+            step_id="general",
             data_schema=vol.Schema({
                 vol.Optional(
                     "update_interval",
