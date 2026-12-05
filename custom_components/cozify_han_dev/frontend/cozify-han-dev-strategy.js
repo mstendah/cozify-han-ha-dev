@@ -63,6 +63,9 @@ const STR = {
     n_conf_timezone: "Time zone", n_ts: "Last reading",
     meter_down: "Meter not answering", stream_down: "Live stream down", small_events: "+{0} small events under 0.3 kW",
     pick_hint: "Pick an event, write what it was and press Name it. The same name for the same appliance, even if the power differs.",
+    q_title: "What was it?", q_likely: "Probably", q_why: "A device changed at the same moment",
+    q_noclue: "No clue from your devices. What do you think it was?", q_none: "Nothing to ask about right now",
+    q_waiting: "{0} more waiting", q_skip: "Not now", q_today: "Today", q_yesterday: "Yesterday", q_ran: "ran for", q_min: "min", q_name: "What was it called?",
     running_w: "Running", off_w: "Off", today_w: "today", needs_attention: "Needs attention", all_ok: "Everything works",
     cloud_offline: "Not connected to the Cozify cloud", voltage_out: "{0}: voltage {1} V", near_fuse: "{0}: {1} A of the {2} A fuse",
     stream_err: "Live stream: {0}", meter_err: "The meter does not answer", followed_more: "{0} more devices followed, not yet used",
@@ -119,6 +122,9 @@ const STR = {
     n_conf_timezone: "Tidszon", n_ts: "Senaste mätning",
     meter_down: "Mätaren svarar inte", stream_down: "Liveströmmen nere", small_events: "+{0} små händelser under 0,3 kW",
     pick_hint: "Välj en händelse, skriv vad det var och tryck Döp. Samma namn för samma apparat, även om effekten skiljer sig.",
+    q_title: "Vad var det?", q_likely: "Troligen", q_why: "En enhet ändrades samtidigt",
+    q_noclue: "Inga ledtrådar från dina enheter. Vad tror du det var?", q_none: "Inget att fråga om just nu",
+    q_waiting: "{0} till väntar", q_skip: "Inte nu", q_today: "Idag", q_yesterday: "Igår", q_ran: "pågick i", q_min: "min", q_name: "Vad heter den?",
     running_w: "Igång", off_w: "Av", today_w: "i dag", needs_attention: "Behöver åtgärd", all_ok: "Allt fungerar",
     cloud_offline: "Inte ansluten till Cozifys moln", voltage_out: "{0}: spänning {1} V", near_fuse: "{0}: {1} A av säkringens {2} A",
     stream_err: "Liveström: {0}", meter_err: "Mätaren svarar inte", followed_more: "{0} enheter till följs, används inte än",
@@ -175,6 +181,9 @@ const STR = {
     n_conf_timezone: "Aikavyöhyke", n_ts: "Viimeisin lukema",
     meter_down: "Mittari ei vastaa", stream_down: "Livevirta katkennut", small_events: "+{0} pientä tapahtumaa alle 0,3 kW",
     pick_hint: "Valitse tapahtuma, kirjoita mikä se oli ja paina Nimeä. Sama nimi samalle laitteelle, vaikka teho vaihtelisi.",
+    q_title: "Mikä se oli?", q_likely: "Todennäköisesti", q_why: "Laite muuttui samaan aikaan",
+    q_noclue: "Laitteistasi ei löytynyt vihjettä. Mikä se mielestäsi oli?", q_none: "Ei kysyttävää juuri nyt",
+    q_waiting: "{0} odottaa vielä", q_skip: "Ei nyt", q_today: "Tänään", q_yesterday: "Eilen", q_ran: "kesti", q_min: "min", q_name: "Mikä sen nimi on?",
     running_w: "Päällä", off_w: "Pois", today_w: "tänään", needs_attention: "Vaatii huomiota", all_ok: "Kaikki toimii",
     cloud_offline: "Ei yhteyttä Cozifyn pilveen", voltage_out: "{0}: jännite {1} V", near_fuse: "{0}: {1} A / sulake {2} A",
     stream_err: "Livevirta: {0}", meter_err: "Mittari ei vastaa", followed_more: "{0} muuta laitetta seurataan, ei vielä käytössä",
@@ -563,32 +572,36 @@ function luxAppliancesView(m, e, l, hass) {
   const naming = [];
   if (e.nilm_pick && e.nilm_unknown) {
     const s = e.nilm_status;
-    naming.push(heading(T(l, "name_events"), "mdi:tag-text"));
-    naming.push(luxPanel({ entity: e.nilm_unknown, update: [e.nilm_unknown, e.nilm_pick, s].filter(Boolean),
-      rgbJs: `((at('${e.nilm_unknown}', 'events') || []).length ? AMBER : GREEN)`, htmlJs: `
+    naming.push(heading(T(l, "q_title"), "mdi:help-circle-outline"));
+    naming.push(luxPanel({ entity: e.nilm_pick, update: [e.nilm_unknown, e.nilm_pick, e.nilm_name, s].filter(Boolean),
+      rgbJs: `(at('${e.nilm_pick}', 'cycle_id') != null ? AMBER : GREEN)`, htmlJs: `
+      const id = at('${e.nilm_pick}', 'cycle_id');
       const ev = at('${e.nilm_unknown}', 'events') || [];
       const small = ${s ? `at('${s}', 'unknown_small') || 0` : "0"};
-      const picked = at('${e.nilm_pick}', 'cycle_id');
-      if (!ev.length) return '${T(l, "no_unknown")}' + (small ? '<br>' + muted('${T(l, "small_events")}'.replace('{0}', small)) : '');
-      let out = '';
-      for (const x of ev) {
-        const d = new Date(x.start * 1000); const p = (n) => String(n).padStart(2, '0');
-        const kw = (x.power_w / 1000).toFixed(1).replace('.', '${comma}');
-        const hl = x.id === picked ? 'font-weight:700;color:rgb(' + AMBER + ')' : '';
-        out += '<div style="display:flex;gap:10px;align-items:flex-start;padding:3px 0;' + hl + '">' + dot(x.id === picked ? AMBER : GREY) +
-          '<div style="flex:1">' + d.getDate() + '.' + (d.getMonth() + 1) + '. ' + p(d.getHours()) + ':' + p(d.getMinutes()) +
-          ' · <b>' + kw + ' kW</b> · ' + x.phases + '-${T(l, "phase_short")}' +
-          (x.suggestion ? '<br>' + muted('${T(l, "suggestion")}: ' + x.suggestion) : '') + '</div>' +
-          '<div style="color:var(--secondary-text-color);font-size:12px">#' + x.id + '</div></div>';
-      }
-      if (small) out += '<div style="padding-top:4px">' + muted('${T(l, "small_events")}'.replace('{0}', small)) + '</div>';
-      return out + '<div style="padding-top:6px">' + muted('${T(l, "pick_hint")}') + '</div>';` }));
-    naming.push({ type: "entities", show_header_toggle: false, entities: [
-      { entity: e.nilm_pick, name: T(l, "pick") }, { entity: e.nilm_name, name: T(l, "name") }] });
+      const x = ev.find((v) => v.id === id);
+      const tail = (n) => (n > 0 ? '${T(l, "q_waiting")}'.replace('{0}', n) : '') +
+        (small ? (n > 0 ? ' · ' : '') + '${T(l, "small_events")}'.replace('{0}', small) : '');
+      if (!x) return '<b>✓ ${T(l, "q_none")}</b>' + (tail(0) ? '<br>' + muted(tail(0)) : '');
+      const d = new Date(x.start * 1000), now = new Date(), p = (n) => String(n).padStart(2, '0');
+      const midnight = (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+      const age = Math.round((midnight(now) - midnight(d)) / 86400000);
+      const day = age === 0 ? '${T(l, "q_today")}' : age === 1 ? '${T(l, "q_yesterday")}' : d.getDate() + '.' + (d.getMonth() + 1) + '.';
+      const kw = (x.power_w / 1000).toFixed(1).replace('.', '${comma}');
+      const mins = Math.max(1, Math.round(((x.end || x.start) - x.start) / 60));
+      const sug = at('${e.nilm_pick}', 'suggestion');
+      return '<div style="font-size:15px">' + day + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + '</div>' +
+        '<div style="font-size:28px;font-weight:300;line-height:1.2">' + kw + ' kW</div>' +
+        muted(x.phases + '-${T(l, "phase_short")} · ${T(l, "q_ran")} ' + mins + ' ${T(l, "q_min")}') +
+        '<div style="padding-top:8px">' + (sug ? '${T(l, "q_likely")}: <b>' + sug + '</b><br>' + muted('${T(l, "q_why")}') : muted('${T(l, "q_noclue")}')) + '</div>' +
+        (tail(ev.length - 1) ? '<div style="padding-top:6px">' + muted(tail(ev.length - 1)) + '</div>' : '');` }));
     const press = (id) => ({ action: "perform-action", perform_action: "button.press", target: { entity_id: id } });
-    naming.push(grid2([
+    const ask = { condition: "state", entity: e.nilm_pick, state_not: "–" };
+    naming.push({ type: "conditional", conditions: [ask], card: { type: "entities", show_header_toggle: false,
+      entities: [{ entity: e.nilm_name, name: T(l, "q_name") }] } });
+    naming.push({ type: "conditional", conditions: [ask], card: { type: "grid", columns: 3, square: false, cards: [
       luxButton({ name: T(l, "do_name"), icon: "mdi:tag-check", rgb: "77,182,172", tap_action: press(e.nilm_label) }),
-      luxButton({ name: T(l, "do_ignore"), icon: "mdi:eye-off", rgb: "144,164,174", tap_action: press(e.nilm_ignore) })]));
+      ...(e.nilm_skip ? [luxButton({ name: T(l, "q_skip"), icon: "mdi:skip-next", rgb: "255,179,0", tap_action: press(e.nilm_skip) })] : []),
+      luxButton({ name: T(l, "do_ignore"), icon: "mdi:eye-off", rgb: "144,164,174", tap_action: press(e.nilm_ignore) })] } });
   }
   if (naming.length) sections.push({ type: "grid", cards: naming });
   return { title: T(l, "appliances"), path: "apparater", type: "sections", max_columns: 2, sections };

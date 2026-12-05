@@ -148,6 +148,9 @@
       },
       "nilm_ignore": {
         "name": "Ohita tapahtuma"
+      },
+      "nilm_skip": {
+        "name": "Ohita tapahtuma toistaiseksi"
       }
     },
     "sensor": {

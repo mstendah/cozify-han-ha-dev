@@ -44,6 +44,18 @@ HAN_DEVICE = re.compile(r"cozify[\s_-]*han", re.IGNORECASE)
 NOT_DRAWN = re.compile(r"_(offered|export|active_export)(_|$)")
 HINT_DOMAINS = {"switch", "fan", "water_heater", "climate"}
 MAX_AUTO_ENTITIES = 400
+APPLIANCE_WORDS = re.compile(r"fridge|freezer|kyl|frys|jääkaappi|jaakaappi|pakastin|sauna|bastu|boiler|varmvatten", re.I)
+_SENSOR_WORDS = re.compile(r"[\s_-]*(temperature|temperatur|lämpötila|ruuvi|sensor|anturi)$", re.I)
+
+
+def _clean_sensor_name(name: str) -> str:
+    """'Kitchen Fridge Ruuvi Temperature' -> 'Kitchen Fridge'."""
+    prev = None
+    while prev != name:
+        prev, name = name, _SENSOR_WORDS.sub("", name).strip()
+    return name or prev
+
+
 LIST_MIN_W = 300            # unknown events smaller than this are counted, not listed for naming
 NAME_SUFFIXES = (" charging power", " power", " effekt", " teho", " current power")
 
@@ -104,6 +116,7 @@ class NilmRuntime:
         self.naming: dict = {"cycle_id": None, "name": "", "category": "other"}
         self.stats: dict = {}
         self._stats_at = 0.0
+        self._skipped: set[int] = set()   # events the user skipped for now
 
     # --- masking of loads we already know (e.g. EV chargers) --------------
     def _masked(self, ts: float) -> bool | str:
@@ -188,7 +201,9 @@ class NilmRuntime:
             state = self.hass.states.get(e.entity_id)
             friendly = (state.attributes.get("friendly_name") if state else None) or e.name or e.original_name or e.entity_id
             dev_name = (dev.name_by_user or dev.name) if dev else None
-            if kind == "temperature" and area is not None:
+            if kind == "temperature" and APPLIANCE_WORDS.search(dev_name or friendly):
+                name = _clean_sensor_name(dev_name or friendly)     # "Kitchen fridge", not "Köket"
+            elif kind == "temperature" and area is not None:
                 name = area.name
             elif kind == "power":
                 name = dev_name or friendly
@@ -362,6 +377,27 @@ class NilmRuntime:
         self._write_naming()
 
     @callback
+    def async_auto_pick(self) -> None:
+        """Ask about one event at a time: the one with a suggestion first, else the newest."""
+        if self.unknown_event(self.naming.get("cycle_id")) is not None:
+            return
+        left = [ev for ev in self.stats.get("unknown_events") or [] if ev["id"] not in self._skipped]
+        if not left:
+            if self.naming.get("cycle_id") is not None:
+                self.async_pick(None)
+            return
+        best = next((ev for ev in left if ev.get("suggestion")), left[0])
+        self.async_pick(best["id"])
+
+    async def async_skip_picked(self) -> None:
+        """Not now: move on to the next event; the skipped one comes back after a restart."""
+        cid = self.naming.get("cycle_id")
+        if cid is not None:
+            self._skipped.add(cid)
+        self.async_pick(None)
+        self.async_auto_pick()
+
+    @callback
     def async_set_naming(self, **changes) -> None:
         self.naming = {**self.naming, **changes}
         self._write_naming()
@@ -385,6 +421,7 @@ class NilmRuntime:
         await self.hass.async_add_executor_job(self.engine.label, cid, name, category)
         self.naming = {"cycle_id": None, "name": "", "category": "other"}
         await self.async_appliances_changed()
+        self.async_auto_pick()
         return name
 
     async def async_ignore_picked(self) -> None:
@@ -394,6 +431,7 @@ class NilmRuntime:
         await self.hass.async_add_executor_job(self.store.ignore, cid)
         self.naming = {"cycle_id": None, "name": "", "category": "other"}
         await self.hass.async_add_executor_job(self.refresh_stats)
+        self.async_auto_pick()
         for ent in self.listeners:
             ent.async_write_ha_state()
 
@@ -431,6 +469,7 @@ class NilmRuntime:
             await self.hass.async_add_executor_job(self.refresh_energy)
         if results or _now() - self._stats_at > 60:
             await self.hass.async_add_executor_job(self.refresh_stats)
+            self.async_auto_pick()
             if not results:
                 for ent in self.listeners:
                     if getattr(ent, "is_status", False):
@@ -655,6 +694,7 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
     rt.start()
     await hass.async_add_executor_job(rt.purge_stale_hints)
     await hass.async_add_executor_job(rt.refresh_stats)
+    rt.async_auto_pick()
     hass.data.setdefault(DOMAIN, {})[f"nilm_{entry.entry_id}"] = rt
 
     # The services are registered once but the runtime is replaced every time the

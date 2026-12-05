@@ -148,6 +148,9 @@
       },
       "nilm_ignore": {
         "name": "Ignorera händelsen"
+      },
+      "nilm_skip": {
+        "name": "Hoppa över händelse"
       }
     },
     "sensor": {

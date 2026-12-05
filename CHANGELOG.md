@@ -4,6 +4,23 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.12.0 – 2026-12-05
+
+Naming appliances is now one question at a time. The *Appliances* tab shows the event it most wants to know about (when it happened, how many kW, how long it ran and, if a device changed at the same moment, what it probably was), with a name field and three buttons: **Name it**, **Not now** and **Ignore**. The next event follows by itself. Temperature sensors of fridges, freezers and the sauna now suggest their own name ("Kitchen fridge") instead of the name of the room.
+
+**Do I need to do anything?** No. If part of your Home Assistant belongs to another building, add its rooms under *Configure → Integration → Areas NOT on this meter*, so that devices there are not suggested as the cause of an event.
+
+<details>
+<summary>Technical details</summary>
+
+- New button `Skip Event` (`nilm_skip`). The event to ask about is picked automatically: the newest one with a suggestion, else the newest. Naming or ignoring an event picks the next one. Skipped events are not picked again until Home Assistant restarts.
+- The name field is filled with the suggestion; the category is guessed from the name. The category selector is no longer on the dashboard (the entity remains).
+- The list of all unknown events is no longer on the *Appliances* tab; `Unknown Appliance Events` still has it, and the number waiting is shown under the question.
+- Temperature hints from a device or sensor whose name contains fridge, freezer, sauna and similar words use that name (without "Temperature", "Ruuvi" and so on).
+- 2 new tests (102 in all).
+
+</details>
+
 ## 1.11.2 – 2026-12-05
 
 *Price and tariffs* is now a short guide in four steps: your amounts, then the kind of transfer tariff (flat, day and night, or seasonal), then only the fields that tariff needs, then the cheap hours and price colours. The old single form could not show the tariff choice in the Home Assistant app on a phone.
