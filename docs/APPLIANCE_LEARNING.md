@@ -106,3 +106,7 @@ Starting data, all openly licensed, to bootstrap generic profiles before any com
 - DARCK (Germany, one apartment, 1 Hz, kitchen appliances; CC BY 4.0).
 - REFIT and UK-DALE (UK, long-term appliance-level data), Plegma (Greece, 13 homes).
 - Manufacturer data sheets for rated power (for example sauna heaters).
+
+## Naming events from a dashboard (1.8.0)
+
+Pick the event in *Event To Name*, check or write the name in *Appliance Name*, choose a *Category* and press *Name Event* (or *Ignore Event*). The ready-made dashboard shows these on the *Appliances* tab. Give the same name to the same appliance even if the power differs.

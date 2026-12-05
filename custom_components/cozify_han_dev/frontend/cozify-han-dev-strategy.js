@@ -21,7 +21,7 @@ const DOMAIN = "cozify_han_dev";
 const STR = {
   en: {
     overview: "Overview", appliances: "Appliances", tech: "Technology", diagnostics: "Diagnostics",
-    power_now: "Power", price_now: "Price", phase_max: "Top phase",
+    power_now: "Power", price_now: "Price", phase_max: "Phase max",
     phases: "Phase currents", phase: "Phase", price_power: "Price and power, today",
     per_day: "Consumption per day", power_24h: "Power, 24 h",
     running: "Recognised appliances", none_named: "No appliances named yet. Name an event below and it gets its own card here.",
@@ -65,7 +65,7 @@ const STR = {
   },
   sv: {
     overview: "Översikt", appliances: "Apparater", tech: "Teknik", diagnostics: "Diagnostik",
-    power_now: "Effekt", price_now: "Elpris", phase_max: "Högsta fas",
+    power_now: "Effekt", price_now: "Elpris", phase_max: "Fas max",
     phases: "Fasström", phase: "Fas", price_power: "Pris och effekt i dag",
     per_day: "Förbrukning per dygn", power_24h: "Effekt, 24 h",
     running: "Igenkända apparater", none_named: "Inga apparater döpta ännu. Döp en händelse nedan så får den ett eget kort här.",
@@ -109,7 +109,7 @@ const STR = {
   },
   fi: {
     overview: "Yleiskatsaus", appliances: "Laitteet", tech: "Tekniikka", diagnostics: "Diagnostiikka",
-    power_now: "Teho", price_now: "Hinta", phase_max: "Suurin vaihe",
+    power_now: "Teho", price_now: "Hinta", phase_max: "Vaihe max",
     phases: "Vaihevirrat", phase: "Vaihe", price_power: "Hinta ja teho tänään",
     per_day: "Kulutus päivittäin", power_24h: "Teho, 24 h",
     running: "Tunnistetut laitteet", none_named: "Laitteita ei ole vielä nimetty. Nimeä tapahtuma alla, niin se saa oman korttinsa tähän.",
@@ -323,8 +323,9 @@ function overview(m, e, l, lux, apex, fuse, hass) {
       segments: [{ from: 0, color: "#66bb6a" }, { from: Math.round(fuse * 0.64), color: "#ffa726" },
         { from: Math.round(fuse * 0.9), color: "#ef5350" }] })))));
   }
+  const charts = [];
   if (apex && pr && e.pi_0) {
-    cards.push(full({
+    charts.push(full({
       type: "custom:apexcharts-card", graph_span: "24h", span: { start: "day" },
       experimental: { color_threshold: true },
       header: { show: true, title: T(l, "price_power"), show_states: false },
@@ -341,14 +342,14 @@ function overview(m, e, l, lux, apex, fuse, hass) {
           opacity: 0.25, stroke_width: 1.8, transform: "return x / 1000;", group_by: { func: "avg", duration: "5min" } },
       ] }));
   } else if (e.pi_0) {
-    cards.push(full({ type: "history-graph", title: T(l, "power_24h"), hours_to_show: 24,
+    charts.push(full({ type: "history-graph", title: T(l, "power_24h"), hours_to_show: 24,
       entities: [{ entity: e.pi_0, name: T(l, "power_now") }, ...(pr ? [{ entity: pr, name: T(l, "price_now") }] : [])] }));
   }
-  if (e.ic) cards.push(full({ type: "statistics-graph", title: T(l, "per_day"), hide_legend: true,
+  if (e.ic) charts.push(full({ type: "statistics-graph", title: T(l, "per_day"), hide_legend: true,
     entities: [{ entity: e.ic, name: T(l, "per_day") }],
     stat_types: ["change"], period: "day", days_to_show: 7, chart_type: "bar" }));
   return { title: T(l, "overview"), path: "oversikt", type: "sections", max_columns: 2,
-    sections: [{ type: "grid", cards }] };
+    sections: [{ type: "grid", cards }, ...(charts.length ? [{ type: "grid", cards: charts }] : [])] };
 }
 
 function shortName(hass, id) {

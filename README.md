@@ -2,7 +2,7 @@
 
 **This is a development copy of the [official Cozify HAN integration](https://github.com/cozify/han-home-assistant)** with extra features under test (currently: the electricity price sensor and experimental appliance learning). It uses its own integration domain `cozify_han_dev` and directory `custom_components/cozify_han_dev`, so it can be installed side by side with the official integration. Entities are named `Cozify HAN Dev ...` (for example `sensor.cozify_han_dev_current_electricity_price`) and the device is shown as "... (dev)". Add it from Settings -> Devices & services -> Add integration -> "Cozify HAN (dev)". Both integrations poll the HAN, so you may want to remove one when you are done testing.
 
-Current version: **1.7.0** (based on the official 1.0.14). See [CHANGELOG.md](CHANGELOG.md) for what is new in each version.
+Current version: **1.8.0** (based on the official 1.0.14). See [CHANGELOG.md](CHANGELOG.md) for what is new in each version.
 
 [![Latest release](https://img.shields.io/github/v/release/mstendah/cozify-han-ha-dev?style=plastic&label=Latest%20release)](https://github.com/mstendah/cozify-han-ha-dev/releases)
 [![Last Commit](https://img.shields.io/github/last-commit/mstendah/cozify-han-ha-dev?style=plastic)](https://github.com/mstendah/cozify-han-ha-dev/commits/main)
@@ -28,6 +28,20 @@ Custom integration for Home Assistant to fetch real-time energy data from the Co
 - **Reactive Power:** Support for reactive power monitoring (VAr).
 - **Energy Statistics:** Total imported and exported energy for Home Assistant Energy Dashboard.
 - **Electricity Price:** The price currently in use by the HAN (the spot price when spot pricing is enabled on the device), including the known price slots.
+
+## Ready-made dashboard
+
+**Settings → Dashboards → Add dashboard → Cozify HAN (dev)** (under *Community dashboards*, Home Assistant 2026.5 or later). On older versions, create an empty dashboard and set its raw configuration to:
+
+```yaml
+strategy:
+  type: custom:cozify-han-dev
+  advanced: false   # true adds the Technology and Diagnostics tabs
+  luxury: true      # glowing cards when button-card (HACS) is installed
+  language: sv      # sv, fi or en; leave out to follow Home Assistant
+```
+
+The normal layout shows power, price, the busiest phase against the main fuse, consumption per day and the appliances it recognises. Unknown appliance events can be named right there. The dashboard finds the meter's entities itself and follows the integration's updates; choose *Take control* only if you want to edit it by hand.
 
 ## Electricity price sensor
 

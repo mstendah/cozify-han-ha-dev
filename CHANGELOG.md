@@ -4,6 +4,25 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.8.0 – 2026-12-05
+
+A ready-made dashboard: add it in a few clicks and it finds the meter's entities itself. The normal layout is for everyday use (power, price, phases, consumption per day and the appliances it recognises); switch on *Advanced* to add the Technology and Diagnostics tabs. Unknown appliance events can now be named straight from a dashboard, without scripts or developer tools.
+
+**Do I need to do anything?** Only if you want the dashboard: **Settings → Dashboards → Add dashboard → Cozify HAN (dev)** (Home Assistant 2026.5 or later; on older versions create an empty dashboard and set its raw configuration to `strategy: {type: custom:cozify-han-dev}`). Your own dashboards are not changed.
+
+<details>
+<summary>Technical details</summary>
+
+- Dashboard strategy `custom:cozify-han-dev`, served by the integration from `/cozify_han_dev/cozify-han-dev-strategy.js` and loaded on every page (no resource to add). Registered in `window.customStrategies`, so Home Assistant 2026.5+ lists it under *Community dashboards*.
+- Options (strategy editor or YAML): `advanced` (Technology and Diagnostics tabs), `luxury` (glowing cards when `button-card` is installed, `apexcharts-card` adds today's 15-minute prices; built-in cards otherwise), `language` (`sv`, `fi`, `en`; default: Home Assistant's language), `entry_id` (which meter, when there are several).
+- Views: *Overview* (power, price, busiest phase against the main fuse, phase gauges, price and power today, consumption per day from long-term statistics), *Appliances* (recognised appliances, naming, unknown events; explains how to turn learning on when it is off), *Technology* (HAN WebUI, Learn from history with progress, live stream, learning status, metered devices, hints), *Diagnostics* (connection, phases, energy, device).
+- New websocket command `cozify_han_dev/dashboard`: each meter with its entities keyed by role (from the unique ids), so renamed entities keep working.
+- Naming from a dashboard (when appliance learning is on): `select` *Event To Name* (the 10 latest unknown events), `text` *Appliance Name* (filled in with the suggestion), `select` *Appliance Category* (decides the icon), `button` *Name Event* and *Ignore Event*. A clear message is shown when no event is picked or the name is empty.
+- `frontend`, `http` and `websocket_api` added to `after_dependencies`.
+- New tests for naming, the websocket command and serving the strategy.
+
+</details>
+
 ## 1.7.0 – 2026-12-05
 
 A new sensor shows what appliance learning is doing: which devices it follows, which metered devices it has learned and subtracts, which hints it has picked up, and the result of the last *Learn from history*. The serial number and MAC address no longer stay "unknown" when the HAN is slow to answer after a restart.
