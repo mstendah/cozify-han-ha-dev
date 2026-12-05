@@ -9,7 +9,7 @@ The biggest update since the first release, developed and run in a separate test
 - **Electricity price sensor** from `/prices`, with all known 15-minute slots as an attribute.
 - **Lighter on the device**: status and settings cached for 5 minutes, one request per poll instead of four.
 - **Appliance learning** (experimental, **off by default**, fully local): recognises appliances from per-phase power steps, learns from your names and from devices Home Assistant already has, one on/off entity per named appliance, learning from recorded history.
-- **Ready-made dashboard** (dashboard strategy) with a normal and an advanced layout, in English, Finnish and Swedish.
+- **Ready-made dashboard** (dashboard strategy) with a normal and an advanced layout, in English, Finnish and Swedish, tested on a phone and a computer.
 - Setup and options in **English, Finnish and Swedish**.
 
 Full release notes: [CHANGELOG.md](CHANGELOG.md).
@@ -25,7 +25,7 @@ Nothing is renamed and no history is lost when upgrading from 1.0.14:
 
 ## Testing
 
-- 73 automated tests (pytest-homeassistant-custom-component): config flow and discovery, caching, SSE parsing, reconnect and fallback, price sensor, appliance learning, history learning with the recorder, naming entities, the dashboard websocket command, and the 1.0.14 compatibility check.
+- 76 automated tests (pytest-homeassistant-custom-component): config flow and discovery, caching, SSE parsing, reconnect and fallback, price sensor, appliance learning, history learning with the recorder, naming entities, the dashboard websocket command, and the 1.0.14 compatibility check.
 - New workflow `.github/workflows/tests.yml` runs them on every push and pull request, next to the existing hassfest and HACS validation.
 - In daily use on a real installation (firmware 1.0.1.17, three phases, two EV chargers, sauna, heat pumps) since November 2026.
 

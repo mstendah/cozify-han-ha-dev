@@ -4,6 +4,25 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.10.0 – 2026-12-05
+
+The ready-made dashboard is calmer, shorter and more luxurious, after a full test on a phone and a computer, and it now looks like the Cozify Hub dashboard. At the very top, a flame and the name of every appliance that is running, and a chip when the meter or the live stream has stopped. Appliances are compact glowing tiles, three per row on a phone. Naming shows the events worth naming in a glass panel, and the category is worked out from the name. *Technology* and *Diagnostics* are glass panels with coloured status dots, and *Needs attention* glows red or green.
+
+**Do I need to do anything?** No. Dashboards made from *Cozify HAN (dev)* update by themselves.
+
+<details>
+<summary>Technical details</summary>
+
+- Dashboard (luxury cards): status chips (running appliances; "Meter not answering" or "Live stream down", which opens *Diagnostics* with *Advanced*), hidden with card visibility when there is nothing to show; compact appliance tiles (running, today's energy or off); a naming panel with the unknown events, their suggestions and the picked one highlighted, then *Event To Name*, *Appliance Name* and the two buttons (no category field); *Technology*: live stream, learning, metered devices (only those subtracted or being learned, the rest counted) and hints as glass panels; *Diagnostics*: *Needs attention* (meter not answering, cloud not connected, live stream error, voltage outside 207–253 V, a phase's maximum at 90 % of the main fuse), connection, phases, energy and device.
+- Price chart: the axes show their units (kW, c/kWh), and the price's legend dot has the colour of the price now.
+- The strategy waits for button-card and apexcharts-card at the same time (at most 1.5 s) instead of one after the other.
+- Appliance learning: unknown events under 0.3 kW are counted (`unknown_small` on the status sensor) and no longer listed for naming or in *Event To Name*, so the larger ones are not drowned by fridges and standby loads.
+- A named appliance whose category is left as *Other* gets one from its name (Swedish, Finnish and English words, for example "bastu", "laddbox", "tvätt", "astianpesukone", "kylskåp", "varmvatten", "värmepump").
+- At startup, hint counts of devices that are no longer followed and suggestions that no followed device gives are removed (for example the CPU temperature, excluded in 1.8.1).
+- New tests for small events, the category from the name and removing stale hints (76 in all).
+
+</details>
+
 ## 1.9.1 – 2026-12-05
 
 Housekeeping release: the integration icon now has the size Home Assistant expects, and the integration is listed under Energy → Meters & monitoring. No change in how the integration works.
