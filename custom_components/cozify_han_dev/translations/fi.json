@@ -78,6 +78,7 @@
       }
     },
     "error": {
+      "invalid_number": "Kirjoita luku, esimerkiksi 2,5 tai 2.5",
       "invalid_date": "Kirjoita päivämäärä muodossa päivä.kuukausi, esimerkiksi 1.11",
       "low_not_below_high": "Oltava suurempi kuin matala hinta"
     }

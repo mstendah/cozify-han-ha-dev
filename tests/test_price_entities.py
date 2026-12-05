@@ -126,14 +126,14 @@ async def test_settings_menu_and_price_step(hass, mock_han):
     assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["general", "pricing"]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "pricing"})
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "pricing"
-    form = {"price_margin": 0.45, "fee_energy_month": 3.9, "transfer_type": "season", "transfer_price": 6.2,
-            "transfer_price_other": 3.4, "transfer_day_start": 7, "transfer_day_end": 22,
+    form = {"price_margin": "0.45", "fee_energy_month": "3.9", "transfer_type": "season", "transfer_price": "6.2",
+            "transfer_price_other": "3.4", "transfer_day_start": 7, "transfer_day_end": 22,
             "transfer_winter_start": "first of November", "transfer_winter_end": "31.3",
-            "electricity_tax": 2.8, "fee_transfer_month": 11.0, "cheap_hours": 4, "price_low": 12, "price_high": 25}
+            "electricity_tax": "2.8", "fee_transfer_month": "11", "cheap_hours": 4, "price_low": "12", "price_high": "25"}
     result = await hass.config_entries.options.async_configure(result["flow_id"], form)
     assert result["errors"] == {"transfer_winter_start": "invalid_date"}
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {**form, "transfer_winter_start": "1.11", "price_low": 30})
+        result["flow_id"], {**form, "transfer_winter_start": "1.11", "price_low": "30"})
     assert result["errors"] == {"price_high": "low_not_below_high"}
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {**form, "transfer_winter_start": "1.11"})
@@ -142,6 +142,23 @@ async def test_settings_menu_and_price_step(hass, mock_han):
     assert entry.options["update_interval"] == 10               # the other settings are kept
     assert entry.options["transfer_type"] == "season" and entry.options["price_margin"] == 0.45
     assert hass.states.get(TARIFF) is not None                   # reloaded with the seasonal tariff
+
+
+async def test_price_step_accepts_decimal_comma(hass, mock_han):
+    mock_han()
+    entry = await _setup(hass, {"prefer_sse": False})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "pricing"})
+    form = {"price_margin": "0,45", "fee_energy_month": "3,90", "transfer_type": "flat", "transfer_price": "4.2",
+            "transfer_price_other": "0", "transfer_day_start": 7, "transfer_day_end": 22,
+            "transfer_winter_start": "1.11", "transfer_winter_end": "31.3", "electricity_tax": "2,79372",
+            "fee_transfer_month": "11", "cheap_hours": 6, "price_low": "10", "price_high": "20,5"}
+    bad = await hass.config_entries.options.async_configure(result["flow_id"], {**form, "price_margin": "abc"})
+    assert bad["errors"] == {"price_margin": "invalid_number"}
+    result = await hass.config_entries.options.async_configure(bad["flow_id"], form)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["price_margin"] == 0.45 and entry.options["electricity_tax"] == 2.79372
+    assert entry.options["transfer_price"] == 4.2 and entry.options["price_high"] == 20.5
 
 
 async def test_general_step_keeps_the_prices(hass, mock_han):

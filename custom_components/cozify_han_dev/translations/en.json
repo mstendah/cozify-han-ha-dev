@@ -78,6 +78,7 @@
       }
     },
     "error": {
+      "invalid_number": "Write a number, for example 2.5 or 2,5",
       "invalid_date": "Write the date as day.month, for example 1.11",
       "low_not_below_high": "Must be higher than the low price"
     }

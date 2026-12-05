@@ -78,6 +78,7 @@
       }
     },
     "error": {
+      "invalid_number": "Skriv ett tal, till exempel 2,5 eller 2.5",
       "invalid_date": "Skriv datumet som dag.månad, till exempel 1.11",
       "low_not_below_high": "Måste vara högre än det låga priset"
     }

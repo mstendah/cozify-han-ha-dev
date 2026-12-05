@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.11.1 – 2026-12-05
+
+You can now type decimal numbers with either a comma or a point in *Price and tariffs*, so keyboards that only have a comma (for example Finnish and Swedish phone keyboards) work.
+
+**Do I need to do anything?** No. If you have already saved prices, they are kept and shown as before.
+
+<details>
+<summary>Technical details</summary>
+
+- The number fields in *Price and tariffs* are now text fields that are read as numbers, accepting `2,5` and `2.5`. The number field of the Home Assistant app could not take a decimal comma on some phone keyboards.
+- A value that is not a number (or is negative) shows the error "Write a number, for example 2.5 or 2,5" (also in Swedish and Finnish).
+- One new test (98 in all).
+
+</details>
+
 ## 1.11.0 – 2026-12-05
 
 What the electricity really costs. The Cozify HAN reports the energy price; your bill also has the seller's margin on the spot price, the transfer price (flat, day/night or seasonal), the electricity tax and monthly fees. Enter them once and the integration shows the total price, the cost today and this month, the cost of each recognised appliance, and when electricity is cheapest.

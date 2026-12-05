@@ -22,6 +22,26 @@ _LOGGER = logging.getLogger(__name__)
 DEFAULT_INTERVAL = 5
 
 
+DECIMAL_KEYS = ("price_margin", "fee_energy_month", "transfer_price", "transfer_price_other",
+                "electricity_tax", "fee_transfer_month", "price_low", "price_high")
+
+
+def parse_decimal(value):
+    """Read a number typed with either a decimal comma or a decimal point."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    try:
+        return float(str(value).strip().replace(" ", "").replace(",", "."))
+    except ValueError:
+        return None
+
+
+def format_decimal(value) -> str:
+    """Show a number without a trailing .0 (7.0 -> 7, 2.5 -> 2.5)."""
+    number = float(value)
+    return str(int(number)) if number == int(number) else str(number)
+
+
 class CannotConnect(Exception):
     """The HAN did not answer on /han."""
 
@@ -145,12 +165,21 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
         """Margin, transfer tariff, tax and fees: what the HAN's price does not include."""
         errors = {}
         if user_input is not None:
+            user_input = dict(user_input)
+            # decimals are typed as text so both "," (Finnish/Swedish keyboards) and "." work
+            for key in DECIMAL_KEYS:
+                if key in user_input:
+                    number = parse_decimal(user_input[key])
+                    if number is None or number < 0:
+                        errors[key] = "invalid_number"
+                    else:
+                        user_input[key] = number
             for key in ("transfer_winter_start", "transfer_winter_end"):
                 try:
                     parse_day_month(user_input[key])
                 except (ValueError, TypeError, KeyError):
                     errors[key] = "invalid_date"
-            if user_input.get("price_low", 0) >= user_input.get("price_high", 0):
+            if not errors and user_input.get("price_low", 0) >= user_input.get("price_high", 0):
                 errors["price_high"] = "low_not_below_high"
             if not errors:
                 return self._save(user_input)
@@ -158,31 +187,35 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
              **(user_input or {})}
 
         def price(maximum=100):
-            return selector.NumberSelector(selector.NumberSelectorConfig(
-                min=0, max=maximum, step="any", mode=selector.NumberSelectorMode.BOX))
+            return selector.TextSelector(selector.TextSelectorConfig(
+                type=selector.TextSelectorType.TEXT, autocomplete="off"))
+
+        def shown(key):
+            value = o[key]
+            return value if isinstance(value, str) else format_decimal(value)
 
         def hour():
             return selector.NumberSelector(selector.NumberSelectorConfig(
                 min=0, max=24, step=1, mode=selector.NumberSelectorMode.BOX))
 
         return self.async_show_form(step_id="pricing", errors=errors, data_schema=vol.Schema({
-            vol.Optional("price_margin", default=o["price_margin"]): price(),
-            vol.Optional("fee_energy_month", default=o["fee_energy_month"]): price(1000),
+            vol.Optional("price_margin", default=shown("price_margin")): price(),
+            vol.Optional("fee_energy_month", default=shown("fee_energy_month")): price(1000),
             vol.Optional("transfer_type", default=o["transfer_type"]): selector.SelectSelector(
                 selector.SelectSelectorConfig(options=TRANSFER_TYPES, translation_key="transfer_type",
                                               mode=selector.SelectSelectorMode.DROPDOWN)),
-            vol.Optional("transfer_price", default=o["transfer_price"]): price(),
-            vol.Optional("transfer_price_other", default=o["transfer_price_other"]): price(),
+            vol.Optional("transfer_price", default=shown("transfer_price")): price(),
+            vol.Optional("transfer_price_other", default=shown("transfer_price_other")): price(),
             vol.Optional("transfer_day_start", default=o["transfer_day_start"]): hour(),
             vol.Optional("transfer_day_end", default=o["transfer_day_end"]): hour(),
             vol.Optional("transfer_winter_start", default=o["transfer_winter_start"]): str,
             vol.Optional("transfer_winter_end", default=o["transfer_winter_end"]): str,
-            vol.Optional("electricity_tax", default=o["electricity_tax"]): price(),
-            vol.Optional("fee_transfer_month", default=o["fee_transfer_month"]): price(1000),
+            vol.Optional("electricity_tax", default=shown("electricity_tax")): price(),
+            vol.Optional("fee_transfer_month", default=shown("fee_transfer_month")): price(1000),
             vol.Optional("cheap_hours", default=o["cheap_hours"]): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=1, max=23, step=1, mode=selector.NumberSelectorMode.BOX)),
-            vol.Optional("price_low", default=o["price_low"]): price(1000),
-            vol.Optional("price_high", default=o["price_high"]): price(1000),
+            vol.Optional("price_low", default=shown("price_low")): price(1000),
+            vol.Optional("price_high", default=shown("price_high")): price(1000),
         }))
 
     async def async_step_general(self, user_input=None):
