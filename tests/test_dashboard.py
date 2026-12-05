@@ -23,7 +23,8 @@ async def _press(hass, entity_id):
 async def test_name_an_event_from_the_dashboard(hass, mock_han, tmp_path):
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
-    assert hass.states.get(PICK).attributes["options"] == []
+    assert hass.states.get(PICK).attributes["options"] == ["–"]
+    assert hass.states.get(PICK).state == "–"
     assert hass.states.get(CATEGORY).state == "other"
 
     # Nothing picked yet: the button explains what to do instead of failing silently.
@@ -32,7 +33,7 @@ async def test_name_an_event_from_the_dashboard(hass, mock_han, tmp_path):
     assert err.value.translation_key == "pick_event"
 
     rt = await _feed(hass, entry, KETTLE)
-    options = hass.states.get(PICK).attributes["options"]
+    options = hass.states.get(PICK).attributes["options"][1:]
     assert len(options) == 1 and options[0].startswith("#")
     await hass.services.async_call("select", "select_option", {"entity_id": PICK, "option": options[0]}, blocking=True)
     assert hass.states.get(PICK).state == options[0]
@@ -50,7 +51,7 @@ async def test_name_an_event_from_the_dashboard(hass, mock_han, tmp_path):
     assert rt.appliances() == {"Vattenkokare": "kitchen"}
     assert hass.states.get("binary_sensor.cozify_han_dev_vattenkokare") is not None
     assert hass.states.get(UNKNOWN).state == "0"
-    assert hass.states.get(PICK).attributes["options"] == []
+    assert hass.states.get(PICK).attributes["options"] == ["–"]
     assert hass.states.get(NAME).state == ""                      # ready for the next one
 
 
@@ -58,7 +59,7 @@ async def test_ignore_an_event_from_the_dashboard(hass, mock_han, tmp_path):
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
     rt = await _feed(hass, entry, KETTLE)
-    option = hass.states.get(PICK).attributes["options"][0]
+    option = hass.states.get(PICK).attributes["options"][1]
     await hass.services.async_call("select", "select_option", {"entity_id": PICK, "option": option}, blocking=True)
     await _press(hass, IGNORE)
     await hass.async_block_till_done()

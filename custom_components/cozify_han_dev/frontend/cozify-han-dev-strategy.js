@@ -21,7 +21,7 @@ const DOMAIN = "cozify_han_dev";
 const STR = {
   en: {
     overview: "Overview", appliances: "Appliances", tech: "Technology", diagnostics: "Diagnostics",
-    power_now: "Power", price_now: "Price", phase_max: "Phase max",
+    power_now: "Power", price_now: "Price", phase_max: "Phases",
     phases: "Phase currents", phase: "Phase", price_power: "Price and power, today",
     per_day: "Consumption per day", power_24h: "Power, 24 h",
     running: "Recognised appliances", none_named: "No appliances named yet. Name an event below and it gets its own card here.",
@@ -46,7 +46,7 @@ const STR = {
     history_running: "Learning from history", day_of: "day {0} of {1}", cycles_so_far: "cycles so far", started: "started",
     history_last: "Last learning from history", cycles: "cycles", unknown_l: "unknown", known_l: "already known",
     metered: "Metered devices", device: "Device", now: "Now", status: "Status", subtracting: "subtracted",
-    learning_n: "learning", no_metered: "No metered devices found.",
+    learning_n: "learning", mirror: "the meter itself", no_metered: "No metered devices found.",
     hints: "Hints", cycle_type: "Cycle type", hits: "Hits", phase_short: "phase",
     no_hints: "No hints yet. They appear when a device changes as a cycle starts.",
     hint_rule: "Five hits and at least 80 % of cases: the cycle is named automatically.",
@@ -90,7 +90,7 @@ const STR = {
     history_running: "Historikinlärning pågår", day_of: "dygn {0} av {1}", cycles_so_far: "cykler hittills", started: "startade",
     history_last: "Senaste historikinlärning", cycles: "cykler", unknown_l: "okända", known_l: "redan kända",
     metered: "Mätande enheter", device: "Enhet", now: "Nu", status: "Status", subtracting: "dras av",
-    learning_n: "lär sig", no_metered: "Inga effektmätta enheter hittade.",
+    learning_n: "lär sig", mirror: "mätaren själv", no_metered: "Inga effektmätta enheter hittade.",
     hints: "Ledtrådar", cycle_type: "Cykeltyp", hits: "Träffar", phase_short: "fas",
     no_hints: "Inga ledtrådar ännu. De dyker upp när en enhet ändras samtidigt som en cykel startar.",
     hint_rule: "Fem träffar och minst 80 % av fallen: cykeln döps automatiskt.",
@@ -109,7 +109,7 @@ const STR = {
   },
   fi: {
     overview: "Yleiskatsaus", appliances: "Laitteet", tech: "Tekniikka", diagnostics: "Diagnostiikka",
-    power_now: "Teho", price_now: "Hinta", phase_max: "Vaihe max",
+    power_now: "Teho", price_now: "Hinta", phase_max: "Vaiheet",
     phases: "Vaihevirrat", phase: "Vaihe", price_power: "Hinta ja teho tänään",
     per_day: "Kulutus päivittäin", power_24h: "Teho, 24 h",
     running: "Tunnistetut laitteet", none_named: "Laitteita ei ole vielä nimetty. Nimeä tapahtuma alla, niin se saa oman korttinsa tähän.",
@@ -134,7 +134,7 @@ const STR = {
     history_running: "Historiasta oppiminen käynnissä", day_of: "vrk {0}/{1}", cycles_so_far: "jaksoa tähän mennessä", started: "alkoi",
     history_last: "Viimeisin historiasta oppiminen", cycles: "jaksoa", unknown_l: "tuntematonta", known_l: "jo tunnettua",
     metered: "Mittaavat laitteet", device: "Laite", now: "Nyt", status: "Tila", subtracting: "vähennetään",
-    learning_n: "oppii", no_metered: "Tehoa mittaavia laitteita ei löytynyt.",
+    learning_n: "oppii", mirror: "mittari itse", no_metered: "Tehoa mittaavia laitteita ei löytynyt.",
     hints: "Vihjeet", cycle_type: "Jakson tyyppi", hits: "Osumat", phase_short: "vaihe",
     no_hints: "Ei vielä vihjeitä. Ne syntyvät, kun laite muuttuu samaan aikaan kun jakso alkaa.",
     hint_rule: "Viisi osumaa ja vähintään 80 % tapauksista: jakso nimetään automaattisesti.",
@@ -284,6 +284,7 @@ function overview(m, e, l, lux, apex, fuse, hass) {
   const pr = e.price_current;
   const phases = [e.i_0, e.i_1, e.i_2].filter(Boolean);
   const comma = l === "en" ? "." : ",";
+  const top = [];     // the key figures, across the whole width
   const cards = [];
   if (lux) {
     const hero = [];
@@ -307,14 +308,14 @@ function overview(m, e, l, lux, apex, fuse, hass) {
         subJs: `'${T(l, "max")} ${fuse} A'`,
         zones: [[0.64, "102,187,106"], [0.9, "255,179,0"], [1e12, "239,83,80"]] }));
     }
-    cards.push(full({ type: "grid", columns: hero.length, square: false, cards: hero }));
+    top.push(full({ type: "grid", columns: hero.length, square: false, cards: hero }));
   } else {
     const hero = [];
     if (e.pi_0) hero.push({ type: "gauge", entity: e.pi_0, name: T(l, "power_now"), min: 0, max: 11000, needle: true,
       segments: [{ from: 0, color: "#66bb6a" }, { from: 1500, color: "#ffa726" }, { from: 5000, color: "#ef5350" }] });
     if (pr) hero.push({ type: "gauge", entity: pr, name: T(l, "price_now"), min: 0, max: 40, needle: true,
       segments: [{ from: 0, color: "#66bb6a" }, { from: 10, color: "#ffa726" }, { from: 20, color: "#ef5350" }] });
-    if (hero.length) cards.push(full(grid2(hero)));
+    if (hero.length) top.push(full(grid2(hero)));
   }
   if (phases.length) {
     cards.push(heading(T(l, "phases"), "mdi:sine-wave"));
@@ -349,7 +350,10 @@ function overview(m, e, l, lux, apex, fuse, hass) {
     entities: [{ entity: e.ic, name: T(l, "per_day") }],
     stat_types: ["change"], period: "day", days_to_show: 7, chart_type: "bar" }));
   return { title: T(l, "overview"), path: "oversikt", type: "sections", max_columns: 2,
-    sections: [{ type: "grid", cards }, ...(charts.length ? [{ type: "grid", cards: charts }] : [])] };
+    sections: [
+      ...(top.length ? [{ type: "grid", column_span: 2, cards: top }] : []),
+      ...(cards.length ? [{ type: "grid", cards }] : []),
+      ...(charts.length ? [{ type: "grid", cards: charts }] : [])] };
 }
 
 function shortName(hass, id) {
@@ -461,7 +465,7 @@ function techView(m, e, l, lux) {
       `{% set m = state_attr('${s}', 'metered') or [] %}{% if not m %}${T(l, "no_metered")}{% else %}` +
       `| ${T(l, "device")} | ${T(l, "now")} | L1 / L2 / L3 | ${T(l, "status")} |\n|---|---:|:---:|---|\n` +
       `{% for d in m[:15] %}| {{ d.name }} | {{ d.watts }} W | {{ (d.shares | join(' / ')) ~ ' %' if d.shares else '–' }} | ` +
-      `{{ '${T(l, "subtracting")}' if d.subtracted else '${T(l, "learning_n")} ' ~ ([d.observations, 6] | min) ~ '/6' }} |\n{% endfor %}` +
+      `{{ '${T(l, "mirror")}' if d.mirror else ('${T(l, "subtracting")}' if d.subtracted else '${T(l, "learning_n")} ' ~ ([d.observations, 6] | min) ~ '/6') }} |\n{% endfor %}` +
       `{% if m | length > 15 %}\n… +{{ m | length - 15 }}{% endif %}{% endif %}` });
     right.push(heading(T(l, "hints"), "mdi:lightbulb-on-outline"));
     right.push({ type: "markdown", content:

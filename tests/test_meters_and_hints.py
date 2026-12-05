@@ -176,3 +176,57 @@ async def test_learning_status_sensor(hass, mock_han, tmp_path):
     m = [x for x in state.attributes["metered"] if x["entity"] == plug.entity_id][0]
     assert m["watts"] == 1200 and m["subtracted"] is False
     assert "new" in state.attributes["cycles"]
+
+
+def test_a_copy_of_the_meter_is_never_subtracted():
+    """Another integration showing this same HAN must not be subtracted from it (1.8.1)."""
+    meters = Meters()
+    meters.add("sensor.other_han_power", "Cozify HAN (SN-A01-0638)")
+    meters.add("sensor.other_han_phase_2_power", "Cozify HAN (SN-A01-0638)")
+    meters.add("sensor.heater", "Heater")
+    t = 1_000_000.0
+    for minute in range(12):
+        l2 = 300.0 + (1500.0 if minute % 2 else 0.0)        # something switching on L2
+        heater = 800.0 if minute % 4 < 2 else 0.0           # a real load on L1
+        p = [200.0 + heater, l2, 150.0]
+        meters.set_value("sensor.other_han_power", t, sum(p))
+        meters.set_value("sensor.other_han_phase_2_power", t, l2)
+        meters.set_value("sensor.heater", t, heater)
+        for _ in range(6):
+            meters.han_sample(t, p)
+            t += 10
+    assert meters.meters["sensor.other_han_power"].mirror
+    assert meters.meters["sensor.other_han_phase_2_power"].mirror
+    assert not meters.meters["sensor.heater"].mirror
+    assert {m.entity_id for m in meters.subtracted()} <= {"sensor.heater"}
+    p = [1000.0, 300.0, 150.0]
+    assert meters.residual(p)[1] == 300.0                   # L2 untouched by the copies
+
+
+async def test_other_han_integrations_and_offered_power_are_not_followed(hass, mock_han, tmp_path):
+    hass.config.config_dir = str(tmp_path)
+    reg = er.async_get(hass)
+    other = MockConfigEntry(domain="cozify_hub_dev")
+    other.add_to_hass(hass)
+    from homeassistant.helpers import device_registry as dr
+    dev = dr.async_get(hass).async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={("cozify_hub_dev", "han")}, name="Cozify HAN (SN-A01-0638)")
+    copy = reg.async_get_or_create("sensor", "cozify_hub_dev", "han_power", device_id=dev.id,
+                                   original_device_class="power", config_entry=other)
+    offered = reg.async_get_or_create("sensor", "ocpp", "left_power_offered", suggested_object_id="left_power_offered",
+                                      original_device_class="power")
+    cpu = reg.async_get_or_create("sensor", "systemmonitor", "cpu_temp", original_device_class="temperature")
+    kettle = reg.async_get_or_create("sensor", "shelly", "kettle", original_device_class="power")
+    for e in (copy, offered, kettle):
+        hass.states.async_set(e.entity_id, "0", {"unit_of_measurement": "W", "device_class": "power"})
+    hass.states.async_set(cpu.entity_id, "45", {"unit_of_measurement": "°C", "device_class": "temperature"})
+    mock_han()
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST}, options={"appliance_learning": True}, entry_id="mirror")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    followed = set(rt.meters.meters)
+    assert kettle.entity_id in followed
+    assert copy.entity_id not in followed and offered.entity_id not in followed
+    assert cpu.entity_id not in rt._kind

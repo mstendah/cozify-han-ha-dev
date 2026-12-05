@@ -1,6 +1,8 @@
 """Home Assistant glue for the appliance learning engine (opt-in, local only)."""
 from __future__ import annotations
 
+import re
+
 import logging
 import time
 from collections import Counter
@@ -32,7 +34,13 @@ HOLD_S = 300   # a named appliance counts as running this long after its last cy
 EXCLUDED_PLATFORMS = {
     "powercalc", "template", "integration", "utility_meter", "statistics", "min_max",
     "derivative", "filter", "group", "cozify_han", DOMAIN,
+    # the computer's own sensors (a CPU warming up is not an appliance)
+    "systemmonitor", "glances", "hassio", "netdata", "proxmoxve", "rpi_power",
 }
+# Other integrations showing a Cozify HAN (this one or another) are meters, not loads.
+HAN_DEVICE = re.compile(r"cozify[\s_-]*han", re.IGNORECASE)
+# Power a charger offers or a device exports is not what it draws.
+NOT_DRAWN = re.compile(r"_(offered|export|active_export)(_|$)")
 HINT_DOMAINS = {"switch", "fan", "water_heater", "climate"}
 MAX_AUTO_ENTITIES = 400
 NAME_SUFFIXES = (" charging power", " power", " effekt", " teho", " current power")
@@ -155,9 +163,14 @@ class NilmRuntime:
             area_id = e.area_id or (dev.area_id if dev else None)
             if area_id in exclude_areas:
                 continue
+            if HAN_DEVICE.search(e.entity_id) or (dev and any(
+                    HAN_DEVICE.search(x or "") for x in (dev.name, dev.name_by_user, dev.model))):
+                continue
             domain = e.entity_id.split(".")[0]
             dc = e.device_class or e.original_device_class
             if domain == "sensor" and dc == "power":
+                if NOT_DRAWN.search(e.entity_id):
+                    continue
                 kind = "power"
             elif domain == "sensor" and dc == "temperature":
                 kind = "temperature"
@@ -242,7 +255,7 @@ class NilmRuntime:
             metered.append({
                 "name": m.name, "entity": m.entity_id, "watts": round(m.watts),
                 "shares": [round(v * 100) for v in s] if s else None,
-                "observations": m.n, "subtracted": bool(s),
+                "observations": m.n, "subtracted": bool(s), "mirror": m.mirror,
             })
         hints = []
         for bucket, entity, n in self.store.top_assoc(10):

@@ -22,6 +22,9 @@ SHARE_MIN_CHANGE_W = 300.0  # minute-to-minute change needed to learn phase shar
 SHARE_MIN_OBS = 6           # minute observations (about three on/off changes) before a device is subtracted
 MATCH_WINDOW_S = 45.0       # a device change this close to a cycle start names it
 CHANGING_WINDOW_S = 60.0    # cycles starting this close to a subtracted device's change are masked
+MIRROR_MIN_W = 150.0        # a sensor matching the meter itself above this ...
+MIRROR_TOL = (25.0, 0.03)   # ... within max(25 W, 3 %) ...
+MIRROR_HITS = 3             # ... for this many minutes (and mostly so) is the meter itself
 
 
 @dataclass
@@ -34,9 +37,17 @@ class Meter:
     sxx: float = 0.0
     sxy: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
     n: int = 0
+    # Another integration showing this same meter (its total or one of its phases).
+    # Subtracting it would subtract the house from itself.
+    mirror_hits: int = 0
+    mirror_misses: int = 0
+
+    @property
+    def mirror(self) -> bool:
+        return self.mirror_hits >= MIRROR_HITS and self.mirror_hits > 4 * self.mirror_misses
 
     def shares(self) -> list[float] | None:
-        if self.n < SHARE_MIN_OBS or self.sxx <= 0:
+        if self.mirror or self.n < SHARE_MIN_OBS or self.sxx <= 0:
             return None
         s = [min(1.0, max(0.0, v / self.sxx)) for v in self.sxy]
         return s if 0.6 <= sum(s) <= 1.4 else None
@@ -89,6 +100,7 @@ class Meters:
         n = self._acc_n
         han = [v / n for v in self._acc_han]
         dev = {k: v / n for k, v in self._acc_dev.items()}
+        self._check_mirrors(han, dev)
         if self._prev_han is not None:
             dhan = [han[i] - self._prev_han[i] for i in range(3)]
             for eid, value in dev.items():
@@ -105,6 +117,22 @@ class Meters:
                 if self._on_learned:
                     self._on_learned(m)
         self._prev_han, self._prev_dev = han, dev
+
+    def _check_mirrors(self, han: list[float], dev: dict[str, float]) -> None:
+        """Spot sensors that are this same meter seen through another integration."""
+        targets = [sum(han), *han]
+        if max(targets) < MIRROR_MIN_W:
+            return
+        for eid, value in dev.items():
+            m = self.meters.get(eid)
+            if m is None or value < MIRROR_MIN_W:
+                continue
+            same = any(t >= MIRROR_MIN_W and abs(value - t) <= max(MIRROR_TOL[0], MIRROR_TOL[1] * t)
+                       for t in targets)
+            if same:
+                m.mirror_hits += 1
+            else:
+                m.mirror_misses += 1
 
     # --- outputs ------------------------------------------------------------
     def residual(self, p: list[float]) -> list[float]:
@@ -131,6 +159,8 @@ class Meters:
         """Name of a device whose own power rose by about this much when the cycle started."""
         best, best_err = None, None
         for m in self.meters.values():
+            if m.mirror:
+                continue
             for t, d in list(m.changes):
                 if abs(t - ts) > MATCH_WINDOW_S or d <= 0:
                     continue

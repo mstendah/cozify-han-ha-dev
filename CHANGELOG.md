@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.8.1 – 2026-12-05
+
+Appliance learning no longer subtracts the meter from itself. If another integration also shows the Cozify HAN (for example the official integration or a hub), its power sensors were taken for metered devices and subtracted from the HAN readings. The computer's own sensors (such as the CPU temperature) are no longer used as hints. Small fixes to the ready-made dashboard.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- Discovery skips devices and entities named like a Cozify HAN (any integration), power a charger offers or a device exports (`*_offered`, `*_export`), and the platforms `systemmonitor`, `glances`, `hassio`, `netdata`, `proxmoxve` and `rpi_power`.
+- A followed power sensor whose minute average matches the HAN total or one of its phases (within 25 W or 3 %, above 150 W) for at least three minutes, and mostly so, is treated as a copy of the meter: it is never subtracted and never names a cycle. The status sensor marks it with `mirror: true`; the dashboard shows "the meter itself".
+- *Event To Name* shows "–" instead of "unknown" when nothing is picked; picking "–" clears the form.
+- Dashboard: the key figures span the full width on wide screens; the English label of the busiest phase fits on phones.
+
+</details>
+
 ## 1.8.0 – 2026-12-05
 
 A ready-made dashboard: add it in a few clicks and it finds the meter's entities itself. The normal layout is for everyday use (power, price, phases, consumption per day and the appliances it recognises); switch on *Advanced* to add the Technology and Diagnostics tabs. Unknown appliance events can now be named straight from a dashboard, without scripts or developer tools.

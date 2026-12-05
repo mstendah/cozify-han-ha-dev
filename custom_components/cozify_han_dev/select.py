@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from homeassistant.components.select import SelectEntity
 
-from .naming import CATEGORIES, NamingEntity, event_option, shared
+from .naming import CATEGORIES, NONE, NamingEntity, event_option, shared
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -25,12 +25,12 @@ class EventSelect(NamingEntity, SelectEntity):
 
     @property
     def options(self) -> list[str]:
-        return [event_option(ev) for ev in self._events()]
+        return [NONE, *(event_option(ev) for ev in self._events())]
 
     @property
-    def current_option(self) -> str | None:
+    def current_option(self) -> str:
         ev = self._rt.unknown_event(self._rt.naming.get("cycle_id"))
-        return event_option(ev) if ev else None
+        return event_option(ev) if ev else NONE
 
     @property
     def extra_state_attributes(self):
@@ -38,6 +38,9 @@ class EventSelect(NamingEntity, SelectEntity):
         return {"cycle_id": ev["id"] if ev else None, "suggestion": (ev or {}).get("suggestion")}
 
     async def async_select_option(self, option: str) -> None:
+        if option == NONE:
+            self._rt.async_pick(None)
+            return
         for ev in self._events():
             if event_option(ev) == option:
                 self._rt.async_pick(ev["id"])

@@ -14,6 +14,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .sensor import CozifyBaseEntity
 
+NONE = "–"   # nothing picked; shown instead of "unknown"
 CATEGORIES = ["other", "heating", "sauna", "kitchen", "laundry", "cooling", "water", "ev"]
 
 
