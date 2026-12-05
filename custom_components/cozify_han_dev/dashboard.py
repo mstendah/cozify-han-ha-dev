@@ -19,7 +19,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integration
 
-from .const import DOMAIN
+from .const import DEFAULT_PREFER_SSE, DOMAIN
 
 URL_BASE = f"/{DOMAIN}"
 JS_FILE = "cozify-han-dev-strategy.js"
@@ -69,7 +69,7 @@ def meters(hass: HomeAssistant) -> list[dict]:
             "host": entry.data.get("host"),
             "loaded": entry.state is ConfigEntryState.LOADED,
             "learning": bool(options.get("appliance_learning")),
-            "sse": bool(options.get("prefer_sse")),
+            "sse": bool(options.get("prefer_sse", DEFAULT_PREFER_SSE)),
             "entities": ents,
             "appliances": sorted(appliances),
         })

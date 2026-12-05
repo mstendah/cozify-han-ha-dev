@@ -1,0 +1,46 @@
+# Cozify HAN 1.1.0: live readings, discovery, price sensor, dashboard and appliance learning
+
+## Summary
+
+The biggest update since the first release, developed and run in a separate test copy since November 2026 and brought back here with the production names.
+
+- **Live readings over Server-Sent Events** (`GET /sse`), on by default, with automatic fallback to polling and return to the stream.
+- **Automatic discovery** over mDNS and DHCP; the integration follows a changed IP address.
+- **Electricity price sensor** from `/prices`, with all known 15-minute slots as an attribute.
+- **Lighter on the device**: status and settings cached for 5 minutes, one request per poll instead of four.
+- **Appliance learning** (experimental, **off by default**, fully local): recognises appliances from per-phase power steps, learns from your names and from devices Home Assistant already has, one on/off entity per named appliance, learning from recorded history.
+- **Ready-made dashboard** (dashboard strategy) with a normal and an advanced layout, in English, Finnish and Swedish.
+- Setup and options in **English, Finnish and Swedish**.
+
+Full release notes: [CHANGELOG.md](CHANGELOG.md).
+
+## Compatibility
+
+Nothing is renamed and no history is lost when upgrading from 1.0.14:
+
+- Same domain (`cozify_han`), device identifier (MAC), entity unique ids, entity ids, names, device classes, units and state classes. Verified by `tests/test_compat_1_0_14.py`, which compares all 49 entities and the device with a snapshot recorded from 1.0.14 against the same mocked HAN.
+- Two new entities for everyone: *Current Electricity Price* and *Data Source* (diagnostic). Everything else new appears only when appliance learning is switched on.
+- Existing config entries get the HAN's serial number as their unique id at the first start; discovery recognises them by address meanwhile, so they are not offered again.
+- Behaviour change: the live stream is on by default. Firmware without `/sse` answers 404 and is polled exactly as before (checked again every 15 minutes). It can be switched off under **Configure**.
+
+## Testing
+
+- 73 automated tests (pytest-homeassistant-custom-component): config flow and discovery, caching, SSE parsing, reconnect and fallback, price sensor, appliance learning, history learning with the recorder, naming entities, the dashboard websocket command, and the 1.0.14 compatibility check.
+- New workflow `.github/workflows/tests.yml` runs them on every push and pull request, next to the existing hassfest and HACS validation.
+- In daily use on a real installation (firmware 1.0.1.17, three phases, two EV chargers, sauna, heat pumps) since November 2026.
+
+## Where to look
+
+| Area | Files |
+|---|---|
+| Live stream | `stream.py`, `sensor.py` (`HanStream`, `Data Source`) |
+| Discovery and setup | `config_flow.py`, `manifest.json` (`dhcp`, `zeroconf`), `__init__.py` |
+| Price sensor and caching | `sensor.py` |
+| Appliance learning | `nilm/` (detector, signatures, store, meters, history), `nilm_runtime.py`, `binary_sensor.py`, `select.py`, `text.py`, `button.py`, `naming.py`, `services.yaml` |
+| Dashboard | `dashboard.py`, `frontend/cozify-han-strategy.js` |
+| Translations | `strings.json`, `translations/en.json`, `fi.json`, `sv.json` |
+| Docs | `README.md`, `CHANGELOG.md`, `docs/APPLIANCE_LEARNING.md`, `docs/SEED_SOURCES.md` |
+
+## Risk and rollback
+
+The core sensors use the same code paths as before when the stream is off or unsupported. Appliance learning is opt-in and keeps its data in its own SQLite file (`.storage/cozify_han_appliances.db`). Reverting to 1.0.14 in HACS restores the previous behaviour; the two new entities then become unavailable and can be removed.

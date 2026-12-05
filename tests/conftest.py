@@ -31,13 +31,16 @@ def mock_han(aioclient_mock):
     simulate firmware without the /prices endpoint.
     """
 
-    def _mock(prices=PRICES, prices_status=200):
+    def _mock(prices=PRICES, prices_status=200, sse=404):
+        """sse: status for GET /sse (404 = firmware without the stream), or None to mock it yourself."""
         aioclient_mock.clear_requests()
         aioclient_mock.get(f"http://{HOST}/han", json=HAN_INFO)
         aioclient_mock.get(f"http://{HOST}/meter", json=METER)
         aioclient_mock.get(f"http://{HOST}/configuration", json=CONFIG)
         aioclient_mock.get(f"http://{HOST}/meter/id", json={})
         aioclient_mock.get(f"http://{HOST}/prices", json=prices, status=prices_status)
+        if sse is not None:
+            aioclient_mock.get(f"http://{HOST}/sse", status=sse)
         return aioclient_mock
 
     return _mock

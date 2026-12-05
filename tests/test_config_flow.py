@@ -111,7 +111,8 @@ async def test_serial_comes_from_status_when_startup_read_fails(hass, aioclient_
     from unittest.mock import patch as _patch
 
     mock_han()
-    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST})
+    # asyncio.sleep is patched below; keep the stream (and its retry sleeps) out of this test
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST}, options={"prefer_sse": False})
     entry.add_to_hass(hass)
     real_get = None
     calls = {"n": 0}

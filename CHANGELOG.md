@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.9.0 – 2026-12-05
+
+The live stream (SSE) is now on by default, with polling as before when the firmware does not have it or the stream stops. This version also prepares the production release for Cozify's official integration: a script builds it from this copy with the production names, and a test checks that every entity from the official 1.0.14 stays the same.
+
+**Do I need to do anything?** No. If you had switched the live stream off, it stays off.
+
+<details>
+<summary>Technical details</summary>
+
+- `prefer_sse` defaults to on (`DEFAULT_PREFER_SSE` in `const.py`); an explicit choice in the options is kept.
+- `tools/make_production.py` writes this integration into a checkout of `cozify/han-home-assistant` as `custom_components/cozify_han` with the production names, copies the tests, tools, docs and test workflow, and uses `production/CHANGELOG.md` and `production/README.md` for the release notes and README. It stops if any dev name is left.
+- New test `test_compat_1_0_14.py`: all 49 entities of the official 1.0.14 (snapshot in `tests/data/`) keep their unique id, entity id, name, device class, unit and state class, and the device keeps its identifier, name, model and manufacturer.
+- Tests mock the HAN as firmware without `/sse` unless a test provides the stream itself.
+
+</details>
+
 ## 1.8.1 – 2026-12-05
 
 Appliance learning no longer subtracts the meter from itself. If another integration also shows the Cozify HAN (for example the official integration or a hub), its power sensors were taken for metered devices and subtracted from the HAN readings. The computer's own sensors (such as the CPU temperature) are no longer used as hints. Small fixes to the ready-made dashboard.

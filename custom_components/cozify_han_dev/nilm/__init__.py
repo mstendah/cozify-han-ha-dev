@@ -1,4 +1,4 @@
-"""Appliance learning (NILM) for the Cozify HAN dev integration.
+"""Appliance learning (NILM) for the Cozify HAN integration.
 
 Pure Python, no Home Assistant imports, so it can be tested and replayed
 offline. Everything stays local: nothing here talks to the network.

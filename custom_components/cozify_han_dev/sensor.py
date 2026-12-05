@@ -25,7 +25,7 @@ from homeassistant.helpers.update_coordinator import (
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import async_timeout
 
-from .const import DOMAIN
+from .const import DEFAULT_PREFER_SSE, DOMAIN
 from .stream import HanStream
 from .config_flow import unique_id_from_info
 
@@ -269,7 +269,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         CozifyDiagnosticSensor(coordinator, entry, "IP Address", host, device_info_init),
     ]
     # --- Live stream (experimental, opt-in): SSE first, polling as fallback ---
-    if entry.options.get("prefer_sse", False):
+    if entry.options.get("prefer_sse", DEFAULT_PREFER_SSE):
         stream = HanStream(session, host, coordinator, async_extras)
         entry.async_create_background_task(hass, stream.run(), f"{DOMAIN}_sse_{entry.entry_id}")
         entry.async_on_unload(stream.stop)

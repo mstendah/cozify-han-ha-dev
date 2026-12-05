@@ -69,16 +69,27 @@ def _meter_message(p1, ts_ms):
 
 
 async def test_option_off_never_opens_the_stream(hass, mock_han):
-    aioclient_mock = mock_han()
+    aioclient_mock = mock_han(sse=None)
     aioclient_mock.get(f"http://{HOST}/sse", text=_meter_message(999, 1735682400000))
-    await _setup(hass)
+    await _setup(hass, {"prefer_sse": False})
     await asyncio.sleep(0)
     assert _calls(aioclient_mock, "/sse") == []
     assert hass.states.get(SOURCE) is None
 
 
-async def test_stream_feeds_the_sensors(hass, mock_han):
+async def test_stream_is_on_by_default(hass, mock_han):
+    """1.9.0: the live stream is used unless it is switched off."""
     aioclient_mock = mock_han()
+    await _setup(hass)
+    for _ in range(5):
+        await asyncio.sleep(0)
+    await hass.async_block_till_done()
+    assert len(_calls(aioclient_mock, "/sse")) == 1
+    assert hass.states.get(SOURCE).attributes["stream_status"] == "unsupported"
+
+
+async def test_stream_feeds_the_sensors(hass, mock_han):
+    aioclient_mock = mock_han(sse=None)
     body = _meter_message(1234, 1735682460000)
     aioclient_mock.get(f"http://{HOST}/sse", text=body, headers={"Content-Type": "text/event-stream"})
     with patch("custom_components.cozify_han_dev.stream.RETRY_MIN_S", 3600):
@@ -95,7 +106,6 @@ async def test_stream_feeds_the_sensors(hass, mock_han):
 
 async def test_firmware_without_sse_falls_back_to_polling(hass, mock_han):
     aioclient_mock = mock_han()
-    aioclient_mock.get(f"http://{HOST}/sse", status=404)
     await _setup(hass, {"prefer_sse": True})
     for _ in range(5):
         await asyncio.sleep(0)

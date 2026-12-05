@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import DOMAIN
+from .const import DEFAULT_PREFER_SSE, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -149,7 +149,7 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                 ): vol.All(vol.Coerce(int), vol.Range(min=5, max=60)),
                 vol.Optional(
                     "prefer_sse",
-                    default=opts.get("prefer_sse", False)
+                    default=opts.get("prefer_sse", DEFAULT_PREFER_SSE)
                 ): bool,
                 vol.Optional(
                     "appliance_learning",
