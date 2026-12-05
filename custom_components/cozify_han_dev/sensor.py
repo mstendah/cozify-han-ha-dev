@@ -287,6 +287,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             NilmUnknownSensor(coordinator, entry, rt, device_info_init),
             NilmLastSensor(coordinator, entry, rt, device_info_init),
             NilmActiveSensor(coordinator, entry, rt, device_info_init),
+            NilmStatusSensor(coordinator, entry, rt, device_info_init),
         ]
         rt.listeners.extend(nilm_sensors)
         async_add_entities(nilm_sensors)
@@ -646,6 +647,8 @@ class _NilmBase(CozifyBaseEntity, SensorEntity):
 class NilmUnknownSensor(_NilmBase):
     """Number of detected events nobody has named yet."""
 
+    is_status = True   # refreshed with the background statistics
+
     def __init__(self, coordinator, entry, runtime, device_info_data):
         super().__init__(coordinator, entry, runtime, device_info_data)
         self._attr_name = "Cozify HAN Dev Unknown Appliance Events"
@@ -653,25 +656,15 @@ class NilmUnknownSensor(_NilmBase):
         self._attr_icon = "mdi:help-circle-outline"
         self._attr_native_unit_of_measurement = "events"
 
+    # Read from the runtime's cache, which is refreshed in the background: this
+    # entity updates with every HAN reading and must not query the database then.
     @property
     def native_value(self):
-        try:
-            return self._rt.store.count("new")
-        except Exception:
-            return None
+        return (self._rt.stats.get("cycles") or {}).get("new")
 
     @property
     def extra_state_attributes(self):
-        try:
-            rows = self._rt.store.unknown(10)
-        except Exception:
-            return {}
-        return {"events": [
-            {"id": r["id"], "start": r["start"], "end": r["end"],
-             "power_w": round(abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"])),
-             "phases": sum(1 for k in ("dp1", "dp2", "dp3") if abs(r[k]) > 0.25 * max(abs(r["dp1"]), abs(r["dp2"]), abs(r["dp3"]), 1)),
-             "suggestion": r["label"] if r["label_src"] == "context" else None}
-            for r in rows]}
+        return {"events": self._rt.stats.get("unknown_events", [])}
 
 
 class NilmLastSensor(_NilmBase):
@@ -718,6 +711,31 @@ class NilmActiveSensor(_NilmBase):
             {"name": (sig.name if sig and sc >= 0.4 else "unknown"), "power_w": round(abs(ev.total)),
              "since": ev.ts, "confidence": round(sc, 2)}
             for ev, sig, sc in self._est()]}
+
+
+class NilmStatusSensor(_NilmBase):
+    """What appliance learning is doing: followed devices, metered devices, hints."""
+
+    is_status = True
+    _unrecorded_attributes = frozenset({"cycles", "followed", "metered", "subtracted_w", "hints",
+                                        "named_appliances", "model_loaded", "last_history",
+                                        "history_running"})
+
+    def __init__(self, coordinator, entry, runtime, device_info_data):
+        super().__init__(coordinator, entry, runtime, device_info_data)
+        self._attr_name = "Cozify HAN Dev Appliance Learning Status"
+        self._attr_unique_id = f"{entry.entry_id}_nilm_status"
+        self._attr_icon = "mdi:brain"
+        self._attr_native_unit_of_measurement = "devices"
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def native_value(self):
+        return sum((self._rt.stats.get("followed") or {}).values())
+
+    @property
+    def extra_state_attributes(self):
+        return {k: v for k, v in self._rt.stats.items() if k != "unknown_events"}
 
 
 class CozifyDataSourceSensor(CozifyBaseEntity, SensorEntity):

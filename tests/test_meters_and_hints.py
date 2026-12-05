@@ -154,3 +154,25 @@ async def test_excluded_area_is_not_followed(hass, mock_han, tmp_path):
     await hass.async_block_till_done()
     rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
     assert far.entity_id not in rt.meters.meters
+
+
+async def test_learning_status_sensor(hass, mock_han, tmp_path):
+    """1.7.0: the learning status sensor shows followed and metered devices."""
+    mock_han()
+    hass.config.config_dir = str(tmp_path)
+    reg = er.async_get(hass)
+    plug = reg.async_get_or_create("sensor", "shelly", "plug-9", suggested_object_id="dryer_power",
+                                   original_device_class="power", original_name="Torktumlare effekt")
+    hass.states.async_set(plug.entity_id, "1200", {"unit_of_measurement": "W", "device_class": "power"})
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST},
+                            options={"appliance_learning": True}, entry_id="status_entry")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    state = hass.states.get("sensor.cozify_han_dev_appliance_learning_status")
+    assert state is not None
+    assert int(state.state) >= 1
+    assert state.attributes["followed"]["power"] >= 1
+    m = [x for x in state.attributes["metered"] if x["entity"] == plug.entity_id][0]
+    assert m["watts"] == 1200 and m["subtracted"] is False
+    assert "new" in state.attributes["cycles"]

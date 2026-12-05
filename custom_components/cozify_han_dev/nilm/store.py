@@ -273,6 +273,11 @@ class Store:
                         " AND (label IS NULL OR label_src='context')", (label, cid))
         self.db.commit()
 
+    @_locked
+    def top_assoc(self, limit: int = 10) -> list[tuple[str, str, int]]:
+        return [(r["bucket"], r["entity"], r["n"]) for r in self.db.execute(
+            "SELECT bucket, entity, n FROM assoc ORDER BY n DESC LIMIT ?", (limit,))]
+
     # --- metered devices ------------------------------------------------------
     @_locked
     def save_meter(self, entity: str, sxx: float, sxy: list[float], n: int) -> None:

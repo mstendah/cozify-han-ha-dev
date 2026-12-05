@@ -84,6 +84,10 @@ class NilmRuntime:
         self._energy_day: str | None = None
         self.refresh_energy()
         self.on_new_appliance = None   # set by the binary_sensor platform
+        self.last_history: dict | None = None
+        self.history_running: dict | None = None
+        self.stats: dict = {}
+        self._stats_at = 0.0
 
     # --- masking of loads we already know (e.g. EV chargers) --------------
     def _masked(self, ts: float) -> bool | str:
@@ -224,6 +228,51 @@ class NilmRuntime:
         if state == "heating" or state == "cooling":
             self.engine.late_hint(eid, onset)
 
+    # --- what the learning is doing (for the Teknik view) ----------------------
+    def refresh_stats(self) -> None:
+        """Executor: a compact summary for the learning status sensor."""
+        kinds: dict[str, int] = {}
+        for k in self._kind.values():
+            kinds[k] = kinds.get(k, 0) + 1
+        metered = []
+        for m in sorted(self.meters.meters.values(), key=lambda x: -x.watts):
+            s = m.shares()
+            metered.append({
+                "name": m.name, "entity": m.entity_id, "watts": round(m.watts),
+                "shares": [round(v * 100) for v in s] if s else None,
+                "observations": m.n, "subtracted": bool(s),
+            })
+        hints = []
+        for bucket, entity, n in self.store.top_assoc(10):
+            phases, _, b = bucket.partition(":")
+            try:
+                approx = round(1.2 ** int(b))
+            except ValueError:
+                approx = None
+            hints.append({"name": self._names.get(entity, entity), "entity": entity,
+                          "phases": int(phases) if phases.isdigit() else None, "power_w": approx, "count": n})
+        rows = self.store.unknown(10)
+        unknown_events = [
+            {"id": r["id"], "start": r["start"], "end": r["end"],
+             "power_w": round(abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"])),
+             "phases": sum(1 for k in ("dp1", "dp2", "dp3")
+                           if abs(r[k]) > 0.25 * max(abs(r["dp1"]), abs(r["dp2"]), abs(r["dp3"]), 1)),
+             "suggestion": r["label"] if r["label_src"] == "context" else None}
+            for r in rows]
+        self.stats = {
+            "unknown_events": unknown_events,
+            "cycles": {s: self.store.count(s) for s in ("new", "auto", "labelled", "masked", "ignored")},
+            "followed": kinds,
+            "metered": metered,
+            "subtracted_w": round(sum(m.watts for m in self.meters.subtracted())),
+            "hints": hints,
+            "named_appliances": sorted(self.appliances()),
+            "model_loaded": self.engine.model is not None,
+            "last_history": self.last_history,
+            "history_running": self.history_running,
+        }
+        self._stats_at = _now()
+
     # --- named appliances ------------------------------------------------------
     def appliances(self) -> dict[str, str]:
         """Appliances the user has named: name -> category."""
@@ -258,6 +307,7 @@ class NilmRuntime:
         """After labelling: refresh entities and add one for a new name."""
         self.seen = await self.hass.async_add_executor_job(self.store.last_by_label)
         await self.hass.async_add_executor_job(self.refresh_energy)
+        await self.hass.async_add_executor_job(self.refresh_stats)
         if self.on_new_appliance:
             self.on_new_appliance()
         for ent in self.listeners:
@@ -295,6 +345,12 @@ class NilmRuntime:
             self.hass.bus.async_fire(EVENT_DETECTED if known else EVENT_UNKNOWN, payload)
         if results or self._energy_day != dt_util.now().date().isoformat():
             await self.hass.async_add_executor_job(self.refresh_energy)
+        if results or _now() - self._stats_at > 60:
+            await self.hass.async_add_executor_job(self.refresh_stats)
+            if not results:
+                for ent in self.listeners:
+                    if getattr(ent, "is_status", False):
+                        ent.async_write_ha_state()
         if results:
             for ent in self.listeners:
                 ent.async_write_ha_state()
@@ -338,6 +394,7 @@ class NilmRuntime:
         start = end - timedelta(days=days)
         self._replaying = True
         summary: Counter = Counter()
+        self._history_progress(0, days, summary, start)
         try:
             # Small entities first: when the EV charged, and when hint devices changed.
             spans: list[tuple[float, float]] = []
@@ -356,8 +413,12 @@ class NilmRuntime:
                     self._replay_chunk, engine, states, power, export, reactive,
                     chunk_start.timestamp(), chunk_end.timestamp(), step, summary)
                 chunk_start = chunk_end
+                self._history_progress(
+                    round((chunk_start - start) / timedelta(days=1)), days, summary, start)
         finally:
             self._replaying = False
+            self.history_running = None
+            self.stats = {**self.stats, "history_running": None}
         for ent in self.listeners:
             ent.async_write_ha_state()
         result = {
@@ -373,7 +434,24 @@ class NilmRuntime:
             "hint_changes": summary["hints"],
         }
         _LOGGER.info("Learned from history: %s", result)
+        self.last_history = {**result, "ran_at": dt_util.utcnow().isoformat()}
+        await self.hass.async_add_executor_job(self.refresh_stats)
+        for ent in self.listeners:
+            ent.async_write_ha_state()
         return result
+
+    @callback
+    def _history_progress(self, done: int, days: int, summary: Counter, start: datetime) -> None:
+        """Show how far learning from history has come, on the status sensor."""
+        self.history_running = {
+            "days_done": done, "days": days, "cycles_found": summary["cycles"],
+            "started": dt_util.utcnow().isoformat() if done == 0
+            else (self.history_running or {}).get("started"),
+            "from": start.isoformat()}
+        self.stats = {**self.stats, "history_running": self.history_running}
+        for ent in self.listeners:
+            if getattr(ent, "is_status", False):
+                ent.async_write_ha_state()
 
     @staticmethod
     def _points(items) -> list[tuple[float, str]]:
@@ -482,6 +560,7 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
     # Building the engine reads the seed library and the local database: keep it off the event loop.
     rt = await hass.async_add_executor_job(NilmRuntime, hass, entry, store, model)
     rt.start()
+    await hass.async_add_executor_job(rt.refresh_stats)
     hass.data.setdefault(DOMAIN, {})[f"nilm_{entry.entry_id}"] = rt
 
     # The services are registered once but the runtime is replaced every time the
@@ -501,6 +580,7 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
     async def _ignore(call: ServiceCall) -> None:
         cur = _runtime()
         await hass.async_add_executor_job(cur.store.ignore, call.data["cycle_id"])
+        await hass.async_add_executor_job(cur.refresh_stats)
         for ent in cur.listeners:
             ent.async_write_ha_state()
 

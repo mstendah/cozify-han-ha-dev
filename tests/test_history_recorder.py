@@ -58,9 +58,25 @@ async def test_learn_from_history_finds_past_cycle(
 
     unknown = async_capture_events(hass, EVENT_UNKNOWN)
     detected = async_capture_events(hass, EVENT_DETECTED)
+    status = ents.async_get_entity_id("sensor", DOMAIN, "hist_entry_nilm_status")
+    progress = []
+
+    def _seen(event):
+        new = event.data.get("new_state")
+        if new and new.attributes.get("history_running"):
+            progress.append(dict(new.attributes["history_running"]))
+
+    hass.bus.async_listen("state_changed", _seen)
     result = await hass.services.async_call(
         DOMAIN, "learn_from_history", {"days": 1}, blocking=True, return_response=True)
+    await hass.async_block_till_done()
     assert result["cycles_found"] == 1
+    # The status sensor shows the run while it is going, and clears it afterwards.
+    assert [p["days_done"] for p in progress] == [0, 1]
+    assert progress[-1]["cycles_found"] == 1 and progress[0]["days"] == 1
+    after = hass.states.get(status).attributes
+    assert after["history_running"] is None
+    assert after["last_history"]["cycles_found"] == 1
     assert result["already_known"] == 0
     assert unknown == [] and detected == []                 # no notifications for old cycles
 

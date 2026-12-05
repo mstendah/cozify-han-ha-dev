@@ -4,19 +4,20 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
-## 1.6.1 – 2026-12-05
+## 1.7.0 – 2026-12-05
 
-The serial number and MAC address no longer stay "unknown" when the HAN is slow to answer just after Home Assistant starts.
+A new sensor shows what appliance learning is doing: which devices it follows, which metered devices it has learned and subtracts, which hints it has picked up, and the result of the last *Learn from history*. The serial number and MAC address no longer stay "unknown" when the HAN is slow to answer after a restart.
 
-**Do I need to do anything?** No.
+**Do I need to do anything?** No. The sensor is `Appliance Learning Status` on the HAN device (only when appliance learning is on).
 
 <details>
 <summary>Technical details</summary>
 
-- The first read of `/han` at startup is tried three times, 2 s apart.
-- `Serial Number` and `MAC Address` fall back to the latest `/han` status from polling or the live stream when the startup read failed.
-- The config entry's unique id is set from that status as soon as it arrives, so discovery still recognises the HAN.
-- New test for a HAN that does not answer at startup.
+- New diagnostic sensor `Appliance Learning Status`: state = number of followed devices. Attributes (not recorded): `cycles` (counts per status), `followed` (per kind), `metered` (name, current watts, learned phase shares in %, observations, subtracted), `subtracted_w`, `hints` (top 10 co-occurrences with phases and approximate power), `named_appliances`, `model_loaded`, `last_history` (summary and time of the last `learn_from_history`). Refreshed in the background every minute and after each detected cycle.
+- The first read of `/han` at startup is tried three times, 2 s apart. `Serial Number` and `MAC Address` fall back to the latest `/han` status from polling or the live stream, and the config entry's unique id is set from it as soon as it arrives.
+- `Unknown Appliance Events` reads from the same background cache instead of the database. It updates with every HAN reading, and a database query on the event loop could hold up Home Assistant for up to a second ("Updating state ... took 0.999 seconds").
+- Learning from history shows its progress on the status sensor while it runs (`history_running`: days done, days in total, cycles found so far). It is cleared when the run ends, and the result stays in `last_history`.
+- New tests for the status sensor and for a HAN that does not answer at startup.
 
 </details>
 
