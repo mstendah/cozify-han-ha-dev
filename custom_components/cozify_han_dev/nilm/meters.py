@@ -48,7 +48,8 @@ class Meter:
     mirror_misses: int = 0
     # Another device that measures the same load: entity id -> minutes seen equal.
     twins: dict = field(default_factory=dict)
-    peak: float = 0.0           # highest power seen (to recognise an appliance the user named)
+    peak: float = 0.0           # highest power seen
+    role: str = ""              # "charger" (fixed EV charger), "vehicle" (a car's own sensor) or ""
     wh: float = 0.0             # energy today
     cost: float = 0.0           # cost today (main currency unit)
 
@@ -81,9 +82,9 @@ class Meters:
         self.price_at: Callable[[float], float | None] | None = None   # c/kWh at a time
 
     # --- inputs -------------------------------------------------------------
-    def add(self, entity_id: str, name: str, sxx=0.0, sxy=None, n=0) -> Meter:
+    def add(self, entity_id: str, name: str, sxx=0.0, sxy=None, n=0, role: str = "") -> Meter:
         m = self.meters.get(entity_id) or Meter(entity_id, name)
-        m.name = name
+        m.name, m.role = name, role
         if n:
             m.sxx, m.sxy, m.n = sxx, list(sxy or [0.0, 0.0, 0.0]), n
         self.meters[entity_id] = m
@@ -130,19 +131,20 @@ class Meters:
         self._check_twins(dev)
         if self._prev_han is not None:
             dhan = [han[i] - self._prev_han[i] for i in range(3)]
-            for eid, value in dev.items():
-                if eid not in self._prev_dev:
-                    continue
-                d = value - self._prev_dev[eid]
-                if abs(d) < SHARE_MIN_CHANGE_W:
-                    continue
-                m = self.meters[eid]
-                m.sxx += d * d
-                for i in range(3):
-                    m.sxy[i] += dhan[i] * d
-                m.n += 1
-                if self._on_learned:
-                    self._on_learned(m)
+            moved = {eid: value - self._prev_dev[eid] for eid, value in dev.items()
+                     if eid in self._prev_dev and abs(value - self._prev_dev[eid]) >= SHARE_MIN_CHANGE_W}
+            # Learn only when one load changed: a device alone, or a device together with its twin
+            # (a car and its charger). With two loads changing at once the split cannot be told.
+            loads = {self.group_of(eid) for eid in moved}
+            if len(loads) == 1:
+                for eid, d in moved.items():
+                    m = self.meters[eid]
+                    m.sxx += d * d
+                    for i in range(3):
+                        m.sxy[i] += dhan[i] * d
+                    m.n += 1
+                    if self._on_learned:
+                        self._on_learned(m)
         self._prev_han, self._prev_dev = han, dev
 
     def _check_mirrors(self, han: list[float], dev: dict[str, float]) -> None:
@@ -181,16 +183,28 @@ class Meters:
                     out[i] -= m.watts * s[i]
         return out
 
+    def is_twin(self, a: str, b: str) -> bool:
+        ma = self.meters.get(a)
+        return ma is not None and ma.twins.get(b, 0) >= TWIN_HITS
+
+    def group_of(self, eid: str) -> str:
+        """The device that stands for a load measured by several devices (the charger before the car)."""
+        rank = {"charger": 0, "": 1, "vehicle": 2}
+        group = [eid, *(o for o in self.meters if o != eid and self.is_twin(eid, o))]
+        return min(group, key=lambda e: (rank.get(self.meters[e].role, 1), e))
+
     def subtracted(self) -> list[Meter]:
-        """Devices with known phase shares, each load once (the first of two twins)."""
+        """Devices with known phase shares, each load once: the charger rather than the car."""
+        rank = {"charger": 0, "": 1, "vehicle": 2}
         out: list[Meter] = []
-        for m in self.meters.values():
-            if not m.shares():
-                continue
-            if any(m.twins.get(o.entity_id, 0) >= TWIN_HITS for o in out):
-                continue
-            out.append(m)
+        for m in sorted(self.meters.values(), key=lambda x: (rank.get(x.role, 1), x.entity_id)):
+            if m.shares() and not any(self.is_twin(m.entity_id, o.entity_id) for o in out):
+                out.append(m)
         return out
+
+    def present(self, m: Meter) -> bool:
+        """A car's own sensor counts only through its charger, or when no charger measures it."""
+        return self.group_of(m.entity_id) == m.entity_id
 
     def reset_energy(self) -> None:
         for m in self.meters.values():

@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS meters (
 );
 """
 
-SCHEMA_VERSION = 2          # 2: one personal signature per power level of a named appliance
+SCHEMA_VERSION = 3          # 2: one personal signature per power level of a named appliance
+                            # 3: phase shares relearned from one load at a time
 SAME_MODE_TOL = 0.3         # labelled cycles within this relative power share a signature
 
 
@@ -61,8 +62,12 @@ class Store:
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
-        if self.db.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
-            self.rebuild_personal()
+        version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        if version < SCHEMA_VERSION:
+            if version < 2:
+                self.rebuild_personal()
+            if version < 3:
+                self.db.execute("DELETE FROM meters")
             self.db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             self.db.commit()
 

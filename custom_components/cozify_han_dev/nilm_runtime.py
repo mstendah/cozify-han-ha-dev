@@ -57,6 +57,17 @@ def _clean_sensor_name(name: str) -> str:
 
 
 AUTO_APPLIANCE_N = 5    # a name given automatically becomes an appliance after this many cycles in 30 days
+# Integrations of fixed EV chargers, and of cars (whose own sensor also shows charging elsewhere).
+CHARGER_PLATFORMS = {"wallbox", "ocpp", "easee", "zaptec", "go_echarger", "goecharger", "tesla_wall_connector",
+                     "ohme", "myenergi", "evse_load_balancer", "openevse", "keba", "alfen_wallbox", "peblar",
+                     "charge_amps", "chargeamps", "garo", "webasto_unite", "v2c", "elli", "nrgkick"}
+VEHICLE_PLATFORMS = {"polestar", "polestar_api", "tesla_fleet", "teslemetry", "tessie", "tesla_custom",
+                     "volkswagen_we_connect_id", "volkswagencarnet", "cupra_we_connect", "myskoda", "audiconnect",
+                     "bmw_connected_drive", "mercedesme", "mbapi2020", "kia_uvo", "hyundai_kia_connect",
+                     "renault", "nissan_leaf", "volvo", "volvooncall", "ford", "fordpass", "toyota", "jlrincontrol",
+                     "smart", "byd", "mg_saic", "porsche", "zeekr"}
+SINGLE = {"sauna", "ev"}   # a recognised guess of these is not shown next to your own appliance of the same kind
+_SERIAL = re.compile(r",?\s*(SN|S/N|serial)\s*[:#]?\s*\w+$", re.I)
 LIST_MIN_W = 300            # unknown events smaller than this are counted, not listed for naming
 NAME_SUFFIXES = (" charging power", " power", " effekt", " teho", " current power")
 
@@ -217,6 +228,7 @@ class NilmRuntime:
                 for suffix in NAME_SUFFIXES:
                     if name.lower().endswith(suffix):
                         name = name[: -len(suffix)]
+                name = _SERIAL.sub("", name).strip() or name
             else:
                 name = friendly
             self._names[e.entity_id] = name
@@ -224,7 +236,9 @@ class NilmRuntime:
             picked.append(e.entity_id)
             if kind == "power":
                 sums = self._meter_sums.get(e.entity_id)
-                m = self.meters.add(e.entity_id, name, *(sums or (0.0, None, 0)))
+                role = ("charger" if e.platform in CHARGER_PLATFORMS
+                        else "vehicle" if e.platform in VEHICLE_PLATFORMS else "")
+                m = self.meters.add(e.entity_id, name, *(sums or (0.0, None, 0)), role=role)
                 if e.entity_id in self._daily:
                     m.wh, m.cost = self._daily.pop(e.entity_id)
                 if state is not None:
@@ -337,33 +351,31 @@ class NilmRuntime:
         self._stats_at = _now()
 
     # --- named appliances ------------------------------------------------------
-    def _meter_name(self, m) -> str:
-        """A measured device the user already named from its events keeps that name."""
-        shares = m.shares() or []
-        multi = sum(1 for v in shares if v > 0.15) >= 2
-        if m.peak > 0:
-            for sig in self.engine.library.sigs:
-                if (sig.source == "personal" and (sig.phases >= 2) == multi
-                        and abs(sig.power_w - m.peak) <= 0.25 * m.peak):
-                    return sig.name
-        return m.name
-
     def metered_appliances(self) -> dict:
         """Devices that measure their own power and are confirmed to be on this meter: name -> meter."""
         out: dict = {}
         for m in self.meters.subtracted():
-            out.setdefault(self._meter_name(m), m)
+            out.setdefault(m.name, m)
         return out
 
     def appliances(self) -> dict[str, str]:
         """Appliances to show: named by the user, measured by a device, or recognised often: name -> category."""
+        measured = {name: ("ev" if m.role or "charg" in m.entity_id else guess_category(name))
+                    for name, m in self.metered_appliances().items()}
         out: dict[str, str] = {}
         for sig in self.engine.library.sigs:
-            if sig.source == "personal":
-                out.setdefault(sig.name, sig.category)
-        for name, m in self.metered_appliances().items():
-            out.setdefault(name, "ev" if "charg" in m.entity_id else guess_category(name))
+            if sig.source != "personal":
+                continue
+            # an EV charger you named from its events is now measured by the charger itself
+            if (sig.category or guess_category(sig.name)) == "ev" and "ev" in measured.values():
+                continue
+            out.setdefault(sig.name, sig.category)
+        for name, category in measured.items():
+            out.setdefault(name, category)
+        kinds = set(out.values())
         for name, category in self._auto_names.items():
+            if category in SINGLE and category in kinds:
+                continue
             out.setdefault(name, category)
         return out
 

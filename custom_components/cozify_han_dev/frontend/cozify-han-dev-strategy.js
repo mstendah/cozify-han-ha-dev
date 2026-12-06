@@ -567,7 +567,7 @@ function todayFlow(m, e, l, hass, lux, sankey) {
   if (sankey && m.appliances.length) {
     return [head, full({
       type: "custom:sankey-chart", show_names: true, show_icons: false, height: 260, round: 1, wide: true,
-      unit_prefix: "", energy_date_selection: false, min_state: 0.01,
+      unit_prefix: "k", energy_date_selection: false, min_state: 0.01,
       sections: [
         { entities: [{ entity_id: e.nilm_today, name: T(l, "flow_total"), color: "#ffd54f",
           children: [...m.appliances, "cozify_han_unknown"] }] },

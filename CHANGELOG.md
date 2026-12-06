@@ -4,6 +4,23 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.13.1 – 2026-12-06
+
+EV charging is now counted once and shown as the charger. When a car and its charger both report the charging, the charger is the appliance (it is the one on this meter; the car's own sensor also shows charging somewhere else). Two cars charging at the same time no longer confuse the learning, and the chart *Where the electricity went today* shows kWh.
+
+**Do I need to do anything?** No. The phase split of measured devices is learned again from scratch (a few charging starts and stops). Until then charging is still part of "Not identified".
+
+<details>
+<summary>Technical details</summary>
+
+- Measured devices get a role from their integration: `charger` (Wallbox, OCPP, Easee, Zaptec, go-e and others) or `vehicle` (Polestar, Tesla, Volkswagen group, BMW, Kia/Hyundai and others). Of two devices that report the same load, the charger is subtracted and shown; the car's sensor is left out.
+- Phase shares are learned only from minutes where one load changed (a device alone, or a device together with its twin). The stored shares are cleared once (database version 3), because earlier minutes mixed two chargers.
+- An EV appliance you named from its events is replaced by the measured charger, and a recognised guess of a sauna or EV charger is not shown next to your own. Appliance entities that are no longer found become unavailable and leave the dashboard.
+- Serial numbers ("SN 1415323") are removed from device names.
+- 1 new test (106 in all).
+
+</details>
+
 ## 1.13.0 – 2026-12-06
 
 Appliances are now found without you naming them, and a new panel shows where today's electricity went. A device that measures its own power, such as an EV charger or a smart plug, becomes an appliance by itself as soon as the meter is seen to follow it: it is on while it draws power and shows its power, energy and cost today. Until now such a device was only subtracted from the readings, so charging the car showed nothing. Appliances the integration has recognised at least five times in 30 days get a card as well. Under the cards, *Where the electricity went today* splits today's consumption into the appliances and the part that is not identified yet.

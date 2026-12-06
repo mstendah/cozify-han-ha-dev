@@ -327,3 +327,33 @@ async def test_measured_device_is_an_appliance_with_todays_energy(hass, mock_han
     assert hass.states.get("sensor.cozify_han_dev_consumption_today") is not None
     rt.save_daily()
     assert car.entity_id in rt.store.load_daily(__import__("homeassistant.util.dt", fromlist=["x"]).now().date().isoformat())
+
+
+def test_charger_stands_for_the_car_and_two_chargers_learn_apart():
+    """1.13.1: the charger is the appliance, not the car; two cars charging at once do not mix."""
+    m = Meters()
+    m.add("sensor.car", "Polestar 4", role="vehicle")
+    m.add("sensor.left", "Wallbox Left", role="charger")
+    m.add("sensor.right", "Wallbox Right", role="charger")
+    t = 0.0
+    def run(minutes, left_kw, right_kw):
+        nonlocal t
+        for minute in range(minutes):
+            l, r = left_kw(minute) * 1000.0, right_kw(minute) * 1000.0
+            m.set_value("sensor.car", t, l * 0.9)          # the car reports a little less
+            m.set_value("sensor.left", t, l)
+            m.set_value("sensor.right", t, r)
+            for _ in range(6):
+                m.han_sample(t, [300 + l / 3, 300 + l / 3 + r / 2, 300 + l / 3 + r / 2])
+                t += 10
+    steps = lambda i: [0, 6, 6, 3, 3, 9, 9, 0][i % 8]      # noqa: E731
+    run(40, steps, lambda i: 0)                              # left alone (with its car)
+    run(40, lambda i: 0, steps)                              # right alone, two phases
+    run(16, steps, lambda i: steps(i + 3))                   # both at once: not learned from
+    names = [x.name for x in m.subtracted()]
+    assert names == ["Wallbox Left", "Wallbox Right"]       # the car is not counted a second time
+    left = m.meters["sensor.left"].shares()
+    right = m.meters["sensor.right"].shares()
+    assert all(abs(v - 1 / 3) < 0.05 for v in left)
+    assert right[0] < 0.05 and abs(right[1] - 0.5) < 0.05
+    assert not m.present(m.meters["sensor.car"]) and m.present(m.meters["sensor.left"])

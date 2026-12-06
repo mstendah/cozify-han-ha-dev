@@ -77,6 +77,10 @@ class CozifyApplianceSensor(CozifyBaseEntity, BinarySensorEntity):
         return ICONS.get(category, "mdi:power-plug")
 
     @property
+    def available(self) -> bool:
+        return super().available and self._name in self._rt.appliances()
+
+    @property
     def is_on(self) -> bool:
         return self._rt.running(self._name)
 
