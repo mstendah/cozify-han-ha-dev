@@ -92,6 +92,7 @@ VEHICLE_PLATFORMS = {"polestar", "polestar_api", "tesla_fleet", "teslemetry", "t
                      "renault", "nissan_leaf", "volvo", "volvooncall", "ford", "fordpass", "toyota", "jlrincontrol",
                      "smart", "byd", "mg_saic", "porsche", "zeekr"}
 SAUNA_WORDS = re.compile(r"sauna|bastu|kiuas", re.I)
+METER_SLOW_S = 60.0     # a plug reports within this time; shorter cycles it may miss
 SAME_HITS = 2           # a plug and a named appliance switching together this often: ask if they are one
 SAUNA_WARM_C = 40.0     # a sauna heater that pulses is in a warm sauna (a sensor low on the wall shows 50)
 SAUNA_RISE_C = 1.5      # or in one getting warmer (in the last 15 minutes)
@@ -264,6 +265,14 @@ class NilmRuntime:
             if busy and self._sauna_hot(cyc) is not True:
                 return "masked"
             if self._sauna_hot(cyc) is False:
+                return "new"
+        # The appliance has its own meter (a plug in front of it) and the meter saw nothing: it was
+        # something else at the same power (a toaster on the coffee machine's phase). Only for a
+        # cycle long enough for a slow plug to have reported, and only for events happening now.
+        names = {sig.name, *(a for a, own in self._alias.items() if own == sig.name)}
+        own = [m for m in self.meters.meters.values() if m.name in names and not m.role]
+        if own and cyc.end is not None and cyc.end - cyc.start >= METER_SLOW_S and _now() - cyc.end < 300:
+            if not any(cyc.start - METER_SLOW_S <= m.last_on <= cyc.end + METER_SLOW_S for m in own):
                 return "new"
         return None
 

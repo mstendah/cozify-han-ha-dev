@@ -4,6 +4,24 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.20.1 – 2026-12-06
+
+A setup guide you can see. A HAN that was added before the guide existed (or was upgraded from an earlier version) now says so: a message under Settings → Repairs and a button at the top of the dashboard, both gone once the guide has been run. The guide ends with a page about what else the integration can do and where to find it. Also: an appliance with its own meter is no longer named when the meter saw nothing (a toaster on the coffee machine's phase was named after the coffee machine while the plug in front of the coffee machine showed 0 W).
+
+**Do I need to do anything?** Open *Configure → Setup guide* once. Every question can be left empty.
+
+<details>
+<summary>Technical details</summary>
+
+- Options menu: new first item `guide` (appliance learning on or off, then the household steps, then `more`). Finishing it sets `setup_done`. Adding a new HAN ends with the same `more` page and sets `setup_done`.
+- `more`: where price and tariffs, house and rooms, household, the integration settings, the ready-made dashboard with its advanced layout, and the services *Learn from history* and *Export appliance events* are.
+- The repair issue is now about the setup guide and is shown for every HAN that has neither run the guide nor answered the household questions and is not a test device (before: only with appliance learning on).
+- Dashboard: one button at the top of the overview while the guide has not been run; it opens the integration's page.
+- Evidence rule: a cycle of 60 s or more that matches a signature whose appliance is also a measured device without a role (a plug) keeps the name only when that device drew power between 60 s before the cycle and 60 s after it. Shorter cycles are not checked (a plug reporting every 30 s misses 10-second pulses), and only events happening now are.
+- 2 new tests (146 in all).
+
+</details>
+
 ## 1.20.0 – 2026-12-06
 
 Knowledge about appliances is now data. What a sauna heater is like, when a dishwasher runs and what a known model draws live in two data files that ship with the integration; the code only has general rules that read them. A new step asks for brand and model, and adding a HAN now asks three short questions about the home.
