@@ -525,7 +525,7 @@ function overview(m, e, l, lux, apex, fuse, hass, advanced) {
         { id: "c", min: 0, opposite: true, decimals: 0, apex_config: { tickAmount: 4, title: { text: T(l, "price_axis") } } }],
       series: [
         { entity: e.pi_0, name: T(l, "power_now"), unit: "kW", yaxis_id: "p", show: { legend_value: false }, type: "area", curve: "smooth", color: "#ffb300",
-          opacity: 0.25, stroke_width: 1.8, transform: "return x / 1000;", group_by: { func: "avg", duration: "5min" } },
+          opacity: 0.25, stroke_width: 1.8, extend_to: false, transform: "return x / 1000;", group_by: { func: "avg", duration: "5min" } },
         { entity: pr, name: T(l, "price_now"), unit: "c/kWh", yaxis_id: "c", show: { legend_value: false }, type: "line", curve: "stepline", color: priceColor(hass, pr, lo, hi),
           stroke_width: 2, extend_to: false,
           data_generator: "return (entity.attributes.prices || []).map(p => [p[0], Number(p[1])]);",

@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.12.2 – 2026-12-06
+
+The chart *Price and power, today* no longer draws the power as a flat line to the end of the day. It stops at the present moment; only the price continues, because the price of the coming hours is known.
+
+**Do I need to do anything?** No. Reload the dashboard page after the update.
+
+<details>
+<summary>Technical details</summary>
+
+- The power series of the apexcharts card had the default `extend_to: end`, which repeats the last value up to the end of the 24 h span. It is now `extend_to: false`.
+
+</details>
+
 ## 1.12.1 – 2026-12-05
 
 The appliance learning now ignores devices that the meter never reacts to. A device in another building, or one with no load behind it, used to be suggested as the cause of events ("LV"). Now only devices whose changes are followed by a power event on this meter are used, so it works in every home without any setup.
