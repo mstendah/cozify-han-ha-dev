@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.21.3 – 2026-12-06
+
+The button *Wrong guess* on a guess marked with "?" is now called *Wrong or unknown*. It is also the right button when you do not know what the appliance is: its events become unknown again and are asked about later.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- Text change only, in English, Swedish and Finnish (`fix_wrong`, `fix_wrong_q` in the dashboard strategy). The behaviour is the same as in 1.21.2.
+
+</details>
+
 ## 1.21.2 – 2026-12-06
 
 *Tell about an appliance* now has a field of its own for brand and model, between the name and the description. The brand and model make a description exact instead of vague: a known model gets the right figures at once, and an unknown one can be looked up in the manufacturer's documentation and added for everyone.
