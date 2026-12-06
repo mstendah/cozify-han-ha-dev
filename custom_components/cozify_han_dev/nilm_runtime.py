@@ -124,6 +124,7 @@ class NilmRuntime:
         self.meters.price_at = lambda ts: self.price_at(ts) if self.price_at else None
         self._meter_sums = store.load_meters()
         self._daily = store.load_daily(dt_util.now().date().isoformat())   # metered energy so far today
+        self._peaks = store.load_peaks()            # highest power each measured device has shown
         base = self._daily.pop("__base__", None)
         if base:
             self.meters.base_w = base[0]
@@ -270,6 +271,7 @@ class NilmRuntime:
                 m = self.meters.add(e.entity_id, name, *(sums or (0.0, None, 0)), role=role)
                 if e.entity_id in self._daily:
                     m.wh, m.cost = self._daily.pop(e.entity_id)
+                m.peak = max(m.peak, self._peaks.get(e.entity_id, 0.0))
                 if state is not None:
                     m.watts = self._watts(state) or 0.0
                     m.peak = max(m.peak, m.watts)
@@ -376,7 +378,9 @@ class NilmRuntime:
              "suggestion": r["label"] if r["label_src"] == "context" else None}
             for r in self.store.unknown(200)]
         unknown_events = [e for e in recent if e["power_w"] >= LIST_MIN_W][:10]
-        mine = [sig.name for sig in self.engine.library.sigs if sig.source == "personal"]
+        shown = self.appliances()                   # not the names hidden behind a measured device
+        mine = [n for n in dict.fromkeys(sig.name for sig in self.engine.library.sigs if sig.source == "personal")
+                if n in shown]
         for e in unknown_events:
             # how often the same kind of event has happened, and what it could be: one tap to name it
             e["similar"] = sum(1 for o in recent if o["phases"] == e["phases"]
@@ -560,6 +564,7 @@ class NilmRuntime:
             rows.append(("__base__", self.meters.base_w, 0.0))
         if rows:
             self.store.save_daily(day, rows)
+        self.store.save_peaks([(m.entity_id, m.peak) for m in self.meters.meters.values() if m.peak > 0])
         today = self.today()
         usage = [(r["name"], r["kwh"], r["cost"]) for r in today["appliances"]]
         usage += [("__total__", today["total_kwh"], None), ("__base__", today["base_kwh"], None)]
@@ -892,6 +897,23 @@ class NilmRuntime:
             unit = str((state.attributes.get("unit_of_measurement") if state else None) or "W").lower()
             top = max((r.get("max") or 0.0) for r in rows)
             m.peak = max(m.peak, top * 1000.0 if unit == "kw" else top)
+        # Sensors without statistics (some plugs): their highest value in the last three days of history.
+        missing = [eid for eid in ids if not (got or {}).get(eid) and eid not in self._peaks
+                   and 0 < self.meters.meters[eid].watts][:10]
+        if not missing:
+            return
+        try:
+            states = await self._async_states(dt_util.utcnow() - timedelta(days=3), dt_util.utcnow(), missing)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("No history for the measured devices: %s", err)
+            return
+        for eid, rows in (states or {}).items():
+            m, state = self.meters.meters.get(eid), self.hass.states.get(eid)
+            unit = str((state.attributes.get("unit_of_measurement") if state else None) or "W").lower()
+            values = [to_float(r.get("state") if isinstance(r, dict) else getattr(r, "state", None)) for r in rows]
+            top = max((v for v in values if v is not None), default=0.0)
+            if m is not None:
+                m.peak = max(m.peak, top * 1000.0 if unit == "kw" else top)
 
     async def async_learn_from_history(self, days: int = 7,
                                        phase_entities: list[str] | None = None) -> dict:
