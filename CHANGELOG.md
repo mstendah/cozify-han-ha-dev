@@ -4,6 +4,27 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.21.5 – 2026-12-07
+
+A tidy-up after a walk through every view on a phone and on a wide screen.
+
+- The week and month table shows only the appliances the home has now. A plug that was renamed no longer appears under both names, and an appliance such as the dishwasher is no longer pushed out of the list.
+- A fridge seen in its own temperature showed yesterday's energy as today's for the first minutes after midnight. It now starts at zero.
+- *Needs attention* no longer says "Everything works" together with a warning.
+- All chart titles look like the other headings, and on the overview the price chart comes first with the phases and the days beside it.
+- A long button name wraps instead of being cut, and two meters of the same appliance are one row under *Metered devices*.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `periods()` keeps rows whose name is in `appliances()` (at most 20); `period_rows` still has every stored name for an appliance's own details.
+- The derived (temperature) appliances carry the day they were read for; `energy_kwh` and `cost_of` give 0 and no cost until the first reading of the new day.
+- Dashboard strategy: `heading` cards instead of card titles for the apexcharts, statistics and history graphs; overview sections reordered; `white-space: normal` on the button name.
+
+</details>
+
 ## 1.21.4 – 2026-12-06
 
 Hints that cannot be true are no longer counted. A hint is a device in Home Assistant that changed at the same moment as the consumption did. A fridge thermometer that began to cool during a sauna evening was counted as a hint for the sauna's 6 kW pulses, and the list showed "Fridge, 3-phase, 6.3 kW". A device whose name means a fridge or freezer, a sauna or a charger is now only a hint for consumption such an appliance can have.
