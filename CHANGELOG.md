@@ -4,7 +4,7 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
-## 1.15.4 – 2026-12-06
+## 1.15.5 – 2026-12-06
 
 Two more fixes from the live test: a plug whose power is not recorded in the history showed too little energy and stayed "Running" on standby.
 
