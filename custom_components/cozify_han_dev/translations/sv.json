@@ -151,6 +151,15 @@
       },
       "nilm_skip": {
         "name": "Hoppa över händelse"
+      },
+      "nilm_choice_1": {
+        "name": "Föreslaget namn 1"
+      },
+      "nilm_choice_2": {
+        "name": "Föreslaget namn 2"
+      },
+      "nilm_choice_3": {
+        "name": "Föreslaget namn 3"
       }
     },
     "sensor": {

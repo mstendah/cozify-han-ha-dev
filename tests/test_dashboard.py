@@ -230,3 +230,22 @@ async def test_recognised_sauna_counts_as_the_users_own(hass, mock_han, tmp_path
     assert "Bastuaggregat" not in rt.appliances() and "Bastun" in rt.appliances()
     await hass.async_add_executor_job(rt.refresh_energy)
     assert "Bastuaggregat" not in rt.energy_today and rt.energy_today.get("Bastun", 0) > 0
+
+
+async def test_one_tap_names_the_event(hass, mock_han, tmp_path):
+    """1.14.0: the offered names are buttons; pressing one names the event."""
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = await _feed(hass, entry, KETTLE)
+    await hass.async_add_executor_job(rt.refresh_stats)
+    rt.async_auto_pick()
+    await hass.async_block_till_done()
+    attrs = hass.states.get(PICK).attributes
+    assert attrs["cycle_id"] is not None and attrs["similar"] >= 1 and attrs["power_w"] > 500
+    ev = rt.unknown_event(attrs["cycle_id"])
+    ev["choices"] = ["Vattenkokare"]
+    await _press(hass, "button.cozify_han_dev_suggested_name_1")
+    await hass.async_block_till_done()
+    assert "Vattenkokare" in rt.appliances() and rt.appliances()["Vattenkokare"] == "kitchen"
+    with pytest.raises(HomeAssistantError):
+        await _press(hass, "button.cozify_han_dev_suggested_name_3")

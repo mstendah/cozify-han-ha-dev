@@ -15,6 +15,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
         LabelButton(coordinator, entry, rt, info, "nilm_label", "Name Event", "mdi:tag-check"),
         IgnoreButton(coordinator, entry, rt, info, "nilm_ignore", "Ignore Event", "mdi:eye-off"),
         SkipButton(coordinator, entry, rt, info, "nilm_skip", "Skip Event", "mdi:skip-next"),
+        *(ChoiceButton(coordinator, entry, rt, info, f"nilm_choice_{i + 1}", f"Suggested Name {i + 1}", "mdi:tag", i)
+          for i in range(3)),
     ])
 
 
@@ -33,3 +35,14 @@ class SkipButton(NamingEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         await self._rt.async_skip_picked()
+
+
+class ChoiceButton(NamingEntity, ButtonEntity):
+    """One of the names offered for the picked event; pressing it names the event."""
+
+    def __init__(self, coordinator, entry, runtime, info, key, name, icon, index: int) -> None:
+        super().__init__(coordinator, entry, runtime, info, key, name, icon)
+        self._index = index
+
+    async def async_press(self) -> None:
+        await self._rt.async_choose(self._index)

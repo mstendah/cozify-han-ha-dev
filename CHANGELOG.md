@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.14.0 – 2026-12-06
+
+Appliances are now told apart by the shape of their start, not only by power and phases, and naming an unknown event takes one tap. A sauna and an EV charger can draw the same power on the same phases, but the sauna starts at once and is purely resistive, while a charger ramps up and is spread evenly over the phases. The question card now reads as a sentence ("Today 18:02 something started that drew 4.5 kW for 12 min"), says how often it has happened, and offers up to three names as buttons.
+
+**Do I need to do anything?** No. The shape is filled in from the events you have already named. This version includes the fixes of 1.13.3, which was not released on its own.
+
+<details>
+<summary>Technical details</summary>
+
+- Personal signatures remember the phase split (share on L1, L2, L3), the rise time and reactive/active power of the on-step, as running means. The score is multiplied by how well each fits (never below 0.3 per feature, so one odd reading does not rule an appliance out). Database version 4 rebuilds the signatures from the named cycles.
+- Three new buttons, `Suggested Name 1` to `3`: each names the picked event with the offered name (the hint from a device first, then the best matches, then your own appliances). `Event To Name` has the new attributes `choices`, `similar`, `start`, `end`, `power_w`, `phases` and `waiting`.
+- On the dashboard the name field is for "something else", *Save name* appears once a name is written, and the two quiet buttons are *Ask me later* and *Never ask about this*.
+- 2 new tests (112 in all).
+
+</details>
+
 ## 1.13.3 – 2026-12-06
 
 Two false "Running" states are gone, and a recognised sauna heater is counted as the sauna you named instead of getting a card of its own. A plug that only feeds standby (a TV cabinet idling at 50 W) is now off; it is on when it draws real power. And a power step that comes from an EV charger changing its power is no longer shown as another appliance, such as the sauna.

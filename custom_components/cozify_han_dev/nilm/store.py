@@ -36,8 +36,9 @@ CREATE TABLE IF NOT EXISTS meters (
 );
 """
 
-SCHEMA_VERSION = 3          # 2: one personal signature per power level of a named appliance
+SCHEMA_VERSION = 4          # 2: one personal signature per power level of a named appliance
                             # 3: phase shares relearned from one load at a time
+                            # 4: personal signatures remember the shape of the on-step
 SAME_MODE_TOL = 0.3         # labelled cycles within this relative power share a signature
 
 
@@ -62,12 +63,15 @@ class Store:
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        have = {r["name"] for r in self.db.execute("PRAGMA table_info(personal)")}
+        for col in ("rise", "q_ratio", "s1", "s2", "s3"):
+            if col not in have:
+                self.db.execute(f"ALTER TABLE personal ADD COLUMN {col} REAL")
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
         if version < SCHEMA_VERSION:
-            if version < 2:
-                self.rebuild_personal()
             if version < 3:
                 self.db.execute("DELETE FROM meters")
+            self.rebuild_personal()        # also fills in the shape from the cycles already named
             self.db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             self.db.commit()
 
@@ -191,16 +195,23 @@ class Store:
             new_id, k = sid, 2
             while self.db.execute("SELECT 1 FROM personal WHERE id=?", (new_id,)).fetchone():
                 new_id, k = f"{sid}_{k}", k + 1
-            self.db.execute("INSERT INTO personal VALUES (?,?,?,?,?,?,?,?,?)",
-                            (new_id, name, category, c.n_phases, c.total_w, abs(sum(c.dq)), d, d, 1))
+            self.db.execute(
+                "INSERT INTO personal(id,name,category,phases,power_w,power_var,dur_min,dur_max,n,rise,q_ratio,s1,s2,s3)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (new_id, name, category, c.n_phases, c.total_w, abs(sum(c.dq)), d, d, 1,
+                 c.rise_s, c.q_ratio, *c.split))
             self.db.commit()
             return new_id
         n = best["n"] + 1
+        mean = lambda key, value: value if best[key] is None else best[key] + (value - best[key]) / n  # noqa: E731
         self.db.execute(
-            "UPDATE personal SET power_w=?, power_var=?, dur_min=?, dur_max=?, n=? WHERE id=?",
+            "UPDATE personal SET power_w=?, power_var=?, dur_min=?, dur_max=?, n=?,"
+            " rise=?, q_ratio=?, s1=?, s2=?, s3=? WHERE id=?",
             (best["power_w"] + (c.total_w - best["power_w"]) / n,
              best["power_var"] + (abs(sum(c.dq)) - best["power_var"]) / n,
-             min(best["dur_min"], d), max(best["dur_max"], d), n, best["id"]))
+             min(best["dur_min"], d), max(best["dur_max"], d), n,
+             mean("rise", c.rise_s), mean("q_ratio", c.q_ratio),
+             *(mean(k, v) for k, v in zip(("s1", "s2", "s3"), c.split)), best["id"]))
         self.db.commit()
         return best["id"]
 
@@ -250,7 +261,9 @@ class Store:
                 id=r["id"], name=r["name"], category=r["category"], phases=r["phases"],
                 power_w=r["power_w"], power_tol=max(0.08, 0.3 / (r["n"] ** 0.5)),
                 dur_min_s=r["dur_min"] * 0.5, dur_max_s=max(r["dur_max"] * 1.5, r["dur_min"] + 60),
-                source="personal", confidence=conf, n=r["n"]))
+                source="personal", confidence=conf, n=r["n"],
+                split=None if r["s1"] is None else [r["s1"], r["s2"], r["s3"]],
+                rise_s=r["rise"], q_ratio=r["q_ratio"]))
         return out
 
     # --- context labels --------------------------------------------------

@@ -68,6 +68,7 @@ VEHICLE_PLATFORMS = {"polestar", "polestar_api", "tesla_fleet", "teslemetry", "t
                      "smart", "byd", "mg_saic", "porsche", "zeekr"}
 SINGLE = {"sauna", "ev"}   # a recognised guess of these is not shown next to your own appliance of the same kind
 _SERIAL = re.compile(r",?\s*(SN|S/N|serial)\s*[:#]?\s*\w+$", re.I)
+CHOICES = 3             # one-tap names offered for an unknown event
 LIST_MIN_W = 300            # unknown events smaller than this are counted, not listed for naming
 NAME_SUFFIXES = (" charging power", " power", " effekt", " teho", " current power")
 
@@ -346,6 +347,19 @@ class NilmRuntime:
              "suggestion": r["label"] if r["label_src"] == "context" else None}
             for r in self.store.unknown(200)]
         unknown_events = [e for e in recent if e["power_w"] >= LIST_MIN_W][:10]
+        mine = [sig.name for sig in self.engine.library.sigs if sig.source == "personal"]
+        for e in unknown_events:
+            # how often the same kind of event has happened, and what it could be: one tap to name it
+            e["similar"] = sum(1 for o in recent if o["phases"] == e["phases"]
+                               and abs(o["power_w"] - e["power_w"]) <= 0.2 * e["power_w"])
+            got = self.store.get_cycle(e["id"])
+            guesses = [sig.name for sig, sc in (self.engine.library.match(got[0], top=6) if got else []) if sc >= 0.15]
+            names: list[str] = []
+            for n in [e["suggestion"], *guesses, *mine]:
+                n = self._alias.get(n, n) if n else n
+                if n and n not in names:
+                    names.append(n)
+            e["choices"] = names[:CHOICES]
         self.stats = {
             "unknown_events": unknown_events,
             "unknown_small": sum(1 for e in recent if e["power_w"] < LIST_MIN_W),
@@ -543,6 +557,18 @@ class NilmRuntime:
         await self.async_appliances_changed()
         self.async_auto_pick()
         return name
+
+    async def async_choose(self, index: int) -> str:
+        """One tap: name the picked event with one of the offered names."""
+        ev = self.unknown_event(self.naming.get("cycle_id"))
+        choices = (ev or {}).get("choices") or []
+        if ev is None or index >= len(choices):
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_event")
+        self.naming["name"] = choices[index]
+        known = self.appliances().get(choices[index])
+        if known:
+            self.naming["category"] = known
+        return await self.async_label_picked()
 
     async def async_ignore_picked(self) -> None:
         cid = self.naming.get("cycle_id")

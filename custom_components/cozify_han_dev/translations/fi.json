@@ -151,6 +151,15 @@
       },
       "nilm_skip": {
         "name": "Ohita tapahtuma toistaiseksi"
+      },
+      "nilm_choice_1": {
+        "name": "Ehdotettu nimi 1"
+      },
+      "nilm_choice_2": {
+        "name": "Ehdotettu nimi 2"
+      },
+      "nilm_choice_3": {
+        "name": "Ehdotettu nimi 3"
       }
     },
     "sensor": {

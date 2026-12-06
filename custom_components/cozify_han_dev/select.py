@@ -35,7 +35,11 @@ class EventSelect(NamingEntity, SelectEntity):
     @property
     def extra_state_attributes(self):
         ev = self._rt.unknown_event(self._rt.naming.get("cycle_id"))
-        return {"cycle_id": ev["id"] if ev else None, "suggestion": (ev or {}).get("suggestion")}
+        ev = ev or {}
+        return {"cycle_id": ev.get("id"), "suggestion": ev.get("suggestion"), "choices": ev.get("choices") or [],
+                "similar": ev.get("similar"), "start": ev.get("start"), "end": ev.get("end"),
+                "power_w": ev.get("power_w"), "phases": ev.get("phases"),
+                "waiting": max(0, len(self._events()) - 1) if ev else 0}
 
     async def async_select_option(self, option: str) -> None:
         if option == NONE:

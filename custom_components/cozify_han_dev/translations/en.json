@@ -151,6 +151,15 @@
       },
       "nilm_skip": {
         "name": "Skip event"
+      },
+      "nilm_choice_1": {
+        "name": "Suggested name 1"
+      },
+      "nilm_choice_2": {
+        "name": "Suggested name 2"
+      },
+      "nilm_choice_3": {
+        "name": "Suggested name 3"
       }
     },
     "sensor": {

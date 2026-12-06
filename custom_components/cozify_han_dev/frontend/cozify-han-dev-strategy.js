@@ -64,6 +64,7 @@ const STR = {
     meter_down: "Meter not answering", stream_down: "Live stream down", small_events: "+{0} small events under 0.3 kW",
     pick_hint: "Pick an event, write what it was and press Name it. The same name for the same appliance, even if the power differs.",
     q_title: "What was it?", q_likely: "Probably", q_why: "A device changed at the same moment",
+    q_started: "something started that drew", q_for: "for", q_times: "This has happened {0} times lately. Name it once and all of them are named.", q_tap: "Tap what it was:", q_other: "Something else? Write its name", q_save: "Save name", q_later: "Ask me later", q_never: "Never ask about this", q_done: "All caught up. New events show up here when something unknown starts.", q_phase1: "one phase", q_phaseN: "{0} phases",
     today_flow: "Where the electricity went today", flow_unknown: "Not identified", flow_known: "identified", flow_none: "No consumption measured yet today", flow_total: "Today",
     q_noclue: "No clue from your devices. What do you think it was?", q_none: "Nothing to ask about right now",
     q_waiting: "{0} more waiting", q_skip: "Not now", q_today: "Today", q_yesterday: "Yesterday", q_ran: "ran for", q_min: "min", q_name: "What was it called?",
@@ -124,6 +125,7 @@ const STR = {
     meter_down: "Mätaren svarar inte", stream_down: "Liveströmmen nere", small_events: "+{0} små händelser under 0,3 kW",
     pick_hint: "Välj en händelse, skriv vad det var och tryck Döp. Samma namn för samma apparat, även om effekten skiljer sig.",
     q_title: "Vad var det?", q_likely: "Troligen", q_why: "En enhet ändrades samtidigt",
+    q_started: "startade något som drog", q_for: "i", q_times: "Det här har hänt {0} gånger på sistone. Döp det en gång, så får alla namnet.", q_tap: "Tryck på vad det var:", q_other: "Något annat? Skriv namnet", q_save: "Spara namn", q_later: "Fråga senare", q_never: "Fråga aldrig om detta", q_done: "Allt är besvarat. Nya händelser visas här när något okänt startar.", q_phase1: "en fas", q_phaseN: "{0} faser",
     today_flow: "Vart elen gick i dag", flow_unknown: "Inte identifierat", flow_known: "identifierat", flow_none: "Ingen förbrukning uppmätt ännu i dag", flow_total: "I dag",
     q_noclue: "Inga ledtrådar från dina enheter. Vad tror du det var?", q_none: "Inget att fråga om just nu",
     q_waiting: "{0} till väntar", q_skip: "Inte nu", q_today: "Idag", q_yesterday: "Igår", q_ran: "pågick i", q_min: "min", q_name: "Vad heter den?",
@@ -184,6 +186,7 @@ const STR = {
     meter_down: "Mittari ei vastaa", stream_down: "Livevirta katkennut", small_events: "+{0} pientä tapahtumaa alle 0,3 kW",
     pick_hint: "Valitse tapahtuma, kirjoita mikä se oli ja paina Nimeä. Sama nimi samalle laitteelle, vaikka teho vaihtelisi.",
     q_title: "Mikä se oli?", q_likely: "Todennäköisesti", q_why: "Laite muuttui samaan aikaan",
+    q_started: "käynnistyi jotain, joka otti", q_for: "", q_times: "Tämä on tapahtunut {0} kertaa viime aikoina. Nimeä kerran, niin kaikki saavat nimen.", q_tap: "Napauta, mikä se oli:", q_other: "Jokin muu? Kirjoita nimi", q_save: "Tallenna nimi", q_later: "Kysy myöhemmin", q_never: "Älä kysy tästä enää", q_done: "Kaikkeen on vastattu. Uudet tapahtumat näkyvät tässä, kun jotain tuntematonta käynnistyy.", q_phase1: "yksi vaihe", q_phaseN: "{0} vaihetta",
     today_flow: "Mihin sähkö meni tänään", flow_unknown: "Tunnistamaton", flow_known: "tunnistettu", flow_none: "Kulutusta ei ole vielä mitattu tänään", flow_total: "Tänään",
     q_noclue: "Laitteistasi ei löytynyt vihjettä. Mikä se mielestäsi oli?", q_none: "Ei kysyttävää juuri nyt",
     q_waiting: "{0} odottaa vielä", q_skip: "Ei nyt", q_today: "Tänään", q_yesterday: "Eilen", q_ran: "kesti", q_min: "min", q_name: "Mikä sen nimi on?",
@@ -620,37 +623,46 @@ function luxAppliancesView(m, e, l, hass, sankey) {
 
   const naming = [];
   if (e.nilm_pick && e.nilm_unknown) {
-    const s = e.nilm_status;
+    const s = e.nilm_status, pick = e.nilm_pick;
     naming.push(heading(T(l, "q_title"), "mdi:help-circle-outline"));
-    naming.push(luxPanel({ entity: e.nilm_pick, update: [e.nilm_unknown, e.nilm_pick, e.nilm_name, s].filter(Boolean),
-      rgbJs: `(at('${e.nilm_pick}', 'cycle_id') != null ? AMBER : GREEN)`, htmlJs: `
-      const id = at('${e.nilm_pick}', 'cycle_id');
-      const ev = at('${e.nilm_unknown}', 'events') || [];
+    naming.push(luxPanel({ entity: pick, update: [e.nilm_unknown, pick, s].filter(Boolean),
+      rgbJs: `(entity.attributes.cycle_id != null ? AMBER : GREEN)`, htmlJs: `
+      const x = entity.attributes;
       const small = ${s ? `at('${s}', 'unknown_small') || 0` : "0"};
-      const x = ev.find((v) => v.id === id);
-      const tail = (n) => (n > 0 ? '${T(l, "q_waiting")}'.replace('{0}', n) : '') +
-        (small ? (n > 0 ? ' · ' : '') + '${T(l, "small_events")}'.replace('{0}', small) : '');
-      if (!x) return '<b>✓ ${T(l, "q_none")}</b>' + (tail(0) ? '<br>' + muted(tail(0)) : '');
+      if (x.cycle_id == null) return '<b>✓ ${T(l, "q_done")}</b>';
       const d = new Date(x.start * 1000), now = new Date(), p = (n) => String(n).padStart(2, '0');
       const midnight = (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
       const age = Math.round((midnight(now) - midnight(d)) / 86400000);
       const day = age === 0 ? '${T(l, "q_today")}' : age === 1 ? '${T(l, "q_yesterday")}' : d.getDate() + '.' + (d.getMonth() + 1) + '.';
       const kw = (x.power_w / 1000).toFixed(1).replace('.', '${comma}');
       const mins = Math.max(1, Math.round(((x.end || x.start) - x.start) / 60));
-      const sug = at('${e.nilm_pick}', 'suggestion');
-      return '<div style="font-size:15px">' + day + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + '</div>' +
-        '<div style="font-size:28px;font-weight:300;line-height:1.2">' + kw + ' kW</div>' +
-        muted(x.phases + '-${T(l, "phase_short")} · ${T(l, "q_ran")} ' + mins + ' ${T(l, "q_min")}') +
-        '<div style="padding-top:8px">' + (sug ? '${T(l, "q_likely")}: <b>' + sug + '</b><br>' + muted('${T(l, "q_why")}') : muted('${T(l, "q_noclue")}')) + '</div>' +
-        (tail(ev.length - 1) ? '<div style="padding-top:6px">' + muted(tail(ev.length - 1)) + '</div>' : '');` }));
+      const ph = x.phases === 1 ? '${T(l, "q_phase1")}' : '${T(l, "q_phaseN")}'.replace('{0}', x.phases);
+      return '<div style="font-size:16px;line-height:1.45">' + day + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) +
+        ' ${T(l, "q_started")} <b style="font-size:20px">' + kw + ' kW</b> ${T(l, "q_for")} <b>' + mins + ' ${T(l, "q_min")}</b> ' + muted('(' + ph + ')') + '</div>' +
+        (x.similar > 1 ? '<div style="padding-top:6px">' + muted('${T(l, "q_times")}'.replace('{0}', x.similar)) + '</div>' : '') +
+        ((x.choices || []).length ? '<div style="padding-top:10px;font-weight:600">${T(l, "q_tap")}</div>' : '') +
+        (x.waiting ? '<div style="padding-top:4px">' + muted('${T(l, "q_waiting")}'.replace('{0}', x.waiting)) + '</div>' : '');` }));
     const press = (id) => ({ action: "perform-action", perform_action: "button.press", target: { entity_id: id } });
-    const ask = { condition: "state", entity: e.nilm_pick, state_not: "–" };
+    const ask = { condition: "state", entity: pick, state_not: "–" };
+    const choice = (i) => {
+      const id = e["nilm_choice_" + (i + 1)];
+      const has = `(states['${pick}'] && (states['${pick}'].attributes.choices || [])[${i}])`;
+      const card = luxButton({ nameJs: `${has} || ''`, icon: "mdi:tag-check", rgb: "77,182,172", tap_action: press(id) });
+      card.triggers_update = [pick];
+      card.styles.card.push({ display: `[[[ return ${has} ? 'block' : 'none'; ]]]` });
+      card.styles.name.push({ "white-space": "normal" }, { "text-align": "left" });
+      return card;
+    };
+    const choices = [0, 1, 2].filter((i) => e["nilm_choice_" + (i + 1)]).map(choice);
+    if (choices.length) naming.push({ type: "conditional", conditions: [ask],
+      card: { type: "grid", columns: 1, square: false, cards: choices } });
     naming.push({ type: "conditional", conditions: [ask], card: { type: "entities", show_header_toggle: false,
-      entities: [{ entity: e.nilm_name, name: T(l, "q_name") }] } });
-    naming.push({ type: "conditional", conditions: [ask], card: { type: "grid", columns: 3, square: false, cards: [
-      luxButton({ name: T(l, "do_name"), icon: "mdi:tag-check", rgb: "77,182,172", tap_action: press(e.nilm_label) }),
-      ...(e.nilm_skip ? [luxButton({ name: T(l, "q_skip"), icon: "mdi:skip-next", rgb: "255,179,0", tap_action: press(e.nilm_skip) })] : []),
-      luxButton({ name: T(l, "do_ignore"), icon: "mdi:eye-off", rgb: "144,164,174", tap_action: press(e.nilm_ignore) })] } });
+      entities: [{ entity: e.nilm_name, name: T(l, "q_other") }] } });
+    naming.push({ type: "conditional", conditions: [ask, { condition: "state", entity: e.nilm_name, state_not: "" }],
+      card: luxButton({ name: T(l, "q_save"), icon: "mdi:content-save", rgb: "77,182,172", tap_action: press(e.nilm_label) }) });
+    naming.push({ type: "conditional", conditions: [ask], card: { type: "grid", columns: 2, square: false, cards: [
+      ...(e.nilm_skip ? [luxButton({ name: T(l, "q_later"), icon: "mdi:clock-outline", rgb: "255,179,0", tap_action: press(e.nilm_skip) })] : []),
+      luxButton({ name: T(l, "q_never"), icon: "mdi:eye-off", rgb: "144,164,174", tap_action: press(e.nilm_ignore) })] } });
   }
   if (naming.length) sections.push({ type: "grid", cards: naming });
   return { title: T(l, "appliances"), path: "apparater", type: "sections", max_columns: 2, sections };
