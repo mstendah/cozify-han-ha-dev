@@ -4,6 +4,23 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.19.2 – 2026-12-06
+
+Three reminders and one tidy-up. Home Assistant now tells you (under Settings → Repairs) when a house that learns appliances has not answered the household questions, and when a plug seems to sit in front of an appliance you have named. A HAN on the test bench can be marked as a test device so the dashboard does not show it as a house. When a measured device is renamed, its earlier events and days follow the new name.
+
+**Do I need to do anything?** No. If you have a HAN only for testing: *Configure → House and rooms* → *Test device*.
+
+<details>
+<summary>Technical details</summary>
+
+- Repair issue `household_unanswered` per entry with appliance learning and no household answers (not for test devices); removed when answered.
+- Repair issue `same_appliance` when a measured device without a role names a cycle twice at a power and phase where one of the user's signatures fits; removed when the device is renamed.
+- Option `test_device` in the house step; the dashboard strategy leaves such entries out unless every entry is one or the entry is picked in the dashboard's settings.
+- Renaming a measured device moves its cycle labels and its stored days to the new name (days of both names are added). After a start, events named after a measured device that no longer exists under that name are decided again.
+- 2 new tests (143 in all).
+
+</details>
+
 ## 1.19.1 – 2026-12-06
 
 Fixes found with the first real pulses after 1.19.0. An appliance could be shown as running for hours because one of its off-steps was missed; a pulse was lost when the level had drifted a little just before it; a small appliance (the fridge) showed no week or month in its details. The export now also has one row per use of an appliance, and old events that a measured charger explains are no longer asked about.

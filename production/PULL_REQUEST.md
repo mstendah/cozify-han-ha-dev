@@ -15,6 +15,18 @@ The biggest update since the first release, developed and run in a separate test
 
 Full release notes: [CHANGELOG.md](CHANGELOG.md).
 
+## Added on 6 December 2026
+
+All in appliance learning (still off by default); the core sensors, discovery, price and cost are unchanged.
+
+- **Evidence before power**: a sauna, a charger and a water heater draw the same 7 kW. A measured charger is never guessed from a step, a sauna is named only when its temperature shows it warm, and the user's own name wins over a starter guess.
+- **Household questions** (*Configure → Household*): heating and big appliances, so that what the home does not have is never guessed.
+- **Short pulses** (a coffee machine's heater, thermostats) are detected; checked against a plug as ground truth (31.7 Wh against 29 Wh).
+- **Meters are not loads**: a HAN seen through another integration is not counted as an appliance; per-phase sensors are not counted twice.
+- **A plug in front of an appliance** takes the appliance's name and the two are one.
+- **Export service** `cozify_han.export_cycles` (answer only) with events, runs and the household answers, for model training outside Home Assistant.
+- **Test device** option, and reminders under Settings → Repairs.
+
 ## Compatibility
 
 Nothing is renamed and no history is lost when upgrading from 1.0.14:
@@ -26,7 +38,7 @@ Nothing is renamed and no history is lost when upgrading from 1.0.14:
 
 ## Testing
 
-- 141 automated tests (pytest-homeassistant-custom-component): config flow and discovery, caching, SSE parsing, reconnect and fallback, price sensor, price and cost with the tariff guide, appliance learning, history learning with the recorder, naming entities, the dashboard websocket command, and the 1.0.14 compatibility check.
+- 143 automated tests (pytest-homeassistant-custom-component): config flow and discovery, caching, SSE parsing, reconnect and fallback, price sensor, price and cost with the tariff guide, appliance learning, history learning with the recorder, naming entities, the dashboard websocket command, and the 1.0.14 compatibility check.
 - New workflow `.github/workflows/tests.yml` runs them on every push and pull request, next to the existing hassfest and HACS validation.
 - In daily use on a real installation (firmware 1.0.1.17, three phases, two EV chargers, sauna, heat pumps) since November 2026.
 
