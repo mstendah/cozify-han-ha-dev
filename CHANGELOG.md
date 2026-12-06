@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.15.6 – 2026-12-06
+
+The week and month views and the always-on level no longer start empty: they are filled from what Home Assistant has already recorded.
+
+**Do I need to do anything?** No. It happens once at start-up, for up to 35 days back.
+
+<details>
+<summary>Technical details</summary>
+
+- Per past day: the total from the import counter's statistics, always-on from the lowest hourly mean of the total power, measured devices from their energy counters, and the appliances from the cycles in the learning database (scaled to fit the meter). Days that are already stored are not changed.
+- Today's always-on level is taken from today's hours so far instead of waiting for ten quiet minutes.
+- 1 new test (120 in all).
+
+</details>
+
 ## 1.15.5 – 2026-12-06
 
 Two more fixes from the live test: a plug whose power is not recorded in the history showed too little energy and stayed "Running" on standby.
