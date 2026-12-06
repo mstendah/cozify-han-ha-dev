@@ -4,6 +4,25 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.21.4 – 2026-12-06
+
+Hints that cannot be true are no longer counted. A hint is a device in Home Assistant that changed at the same moment as the consumption did. A fridge thermometer that began to cool during a sauna evening was counted as a hint for the sauna's 6 kW pulses, and the list showed "Fridge, 3-phase, 6.3 kW". A device whose name means a fridge or freezer, a sauna or a charger is now only a hint for consumption such an appliance can have.
+
+The list of hints is also gone from the dashboard, since there was nothing to do with it. What a hint leads to is still where you can act: a suggested name on an unknown event, and the buttons on a guess marked with "?".
+
+**Do I need to do anything?** No. Impossible hints already collected, and names given from them, are removed at the first start.
+
+<details>
+<summary>Technical details</summary>
+
+- `name_fits` (`nilm/signatures.py`): the name's category (cooling, sauna, ev) and the starter signatures of that kind give the range, twice their tolerance; a heater with elements may also be one or two elements. Any other name is not judged.
+- The check is made when a hint is counted (`_hint`, `late_hint`), so an impossible pair never reaches five hits.
+- `purge_impossible` at start removes such counts from the table `assoc` and resets cycles named or suggested from them (`label_src` `context` or `auto:hint`) to unknown.
+- The hint list is no longer on the dashboard: nothing in it could be acted on. The same rows are in the answer of `export_cycles` (`hints`), two sensors of one device as one row.
+- Tests: 155.
+
+</details>
+
 ## 1.21.3 – 2026-12-06
 
 The button *Wrong guess* on a guess marked with "?" is now called *Wrong or unknown*. It is also the right button when you do not know what the appliance is: its events become unknown again and are asked about later.
