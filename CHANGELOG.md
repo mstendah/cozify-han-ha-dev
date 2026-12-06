@@ -4,6 +4,23 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.17.1 – 2026-12-06
+
+A fridge or freezer that is found from its own temperature sensor is now described as that ("Seen in its own temperature") instead of as measured by a device. The name field is hidden for appliances that cannot be renamed, and the fridge gets its last days in the week and month views at once.
+
+**Do I need to do anything?** No. The fridge is named after its temperature sensor; rename that device in Home Assistant if you want another name.
+
+<details>
+<summary>Technical details</summary>
+
+- New source `derived` for appliances seen in their own temperature (was `measured`).
+- The text entity for a new name is unavailable while a measured or derived appliance is picked, and the dashboard hides it then.
+- The fridge's energy of the earlier whole days that were read (up to two) is stored for the week and month views; stored days are never replaced.
+- A device's model is no longer asked of child devices (a deprecation warning in the Home Assistant log).
+- 1 new test (126 in all).
+
+</details>
+
 ## 1.17.0 – 2026-12-06
 
 The appliance events the learning has stored can now be read out through a service, `cozify_han_dev.export_cycles`. It is meant for training and checking a model on another computer, without copying the database file from Home Assistant by hand.
