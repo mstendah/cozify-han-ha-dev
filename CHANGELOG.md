@@ -17,6 +17,20 @@ The cost for 7 days and for the month is shown only when it is known for every d
 
 </details>
 
+## 1.15.7 – 2026-12-06
+
+The cost of the last 7 days and this month is now right for devices that measure their own power; it showed only today's cost. The details of a tapped appliance close by themselves after five minutes.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- Past days are costed hour by hour: the energy counter's hourly change times the total price of that hour (the HAN's recorded energy price plus margin, transfer and tax as set now). Stored days keep their kWh; only a missing cost is filled in. Hours before the price sensor existed have no cost.
+- The picked appliance is one setting shared by every phone and computer, so it is cleared after 300 seconds.
+
+</details>
+
 ## 1.15.6 – 2026-12-06
 
 The week and month views and the always-on level no longer start empty: they are filled from what Home Assistant has already recorded. Tap an appliance card to see its details: power now, consumption and cost today, the last 7 days and this month, and its runs. The cards show the cost on a line of its own, so nothing is cut off.

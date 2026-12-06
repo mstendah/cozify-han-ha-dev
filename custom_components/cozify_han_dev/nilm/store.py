@@ -260,6 +260,9 @@ class Store:
     def add_usage(self, rows: list[tuple[str, str, float, float | None]]) -> None:
         """(day, name, kWh, cost) for days read from history; never replaces what is already there."""
         self.db.executemany("INSERT OR IGNORE INTO usage VALUES (?,?,?,?)", rows)
+        # a day stored without a cost gets one when the price of that day is known
+        self.db.executemany("UPDATE usage SET cost=? WHERE day=? AND name=? AND cost IS NULL",
+                            [(c, d, n) for d, n, _k, c in rows if c is not None])
         self.db.commit()
 
     @_locked

@@ -16,7 +16,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
@@ -83,6 +83,7 @@ VEHICLE_PLATFORMS = {"polestar", "polestar_api", "tesla_fleet", "teslemetry", "t
                      "smart", "byd", "mg_saic", "porsche", "zeekr"}
 SINGLE = {"sauna", "ev"}   # a recognised guess of these is not shown next to your own appliance of the same kind
 _SERIAL = re.compile(r",?\s*(SN|S/N|serial)\s*[:#]?\s*\w+$", re.I)
+EDIT_OPEN_S = 300       # the details of a picked appliance close after this long
 CHOICES = 3             # one-tap names offered for an unknown event
 LIST_MIN_W = 300            # unknown events smaller than this are counted, not listed for naming
 NAME_SUFFIXES = (" charging power", " power", " effekt", " teho", " current power")
@@ -119,6 +120,7 @@ class NilmRuntime:
         self.runs: dict[str, dict] = {}
         self.history: dict = {}
         self.editing: dict = {"name": None, "new": ""}
+        self._edit_timer = None
         # Metered devices (EV chargers, plugs) and temperature trends (1.6.0)
         self.meters = Meters(on_learned=self._save_meter)
         self.meters.price_at = lambda ts: self.price_at(ts) if self.price_at else None
@@ -133,6 +135,7 @@ class NilmRuntime:
         self._auto_names: dict[str, str] = {}      # automatically recognised appliances: name -> category
         self._alias: dict[str, str] = {}           # recognised name -> the user's own appliance of that kind
         self.total_today = None                    # set by the sensor platform: kWh imported today
+        self.price_for = None                      # set by the sensor platform: total price from an energy price
         self.trends = TrendTracker()
         self._names: dict[str, str] = {}
         self._kind: dict[str, str] = {}
@@ -738,6 +741,16 @@ class NilmRuntime:
         self.editing.update(changes)
         if self.editing.get("name") not in self.appliances():
             self.editing["name"] = None
+        if self._edit_timer:
+            self._edit_timer()
+            self._edit_timer = None
+        if self.editing.get("name"):
+            # the choice is shared by every phone and computer, so it closes by itself
+            def _close(_now) -> None:
+                self._edit_timer = None
+                self.editing = {"name": None, "new": ""}
+                self._write_naming()
+            self._edit_timer = async_call_later(self.hass, EDIT_OPEN_S, _close)
         self._write_naming()
 
     async def async_edit_apply(self, action: str) -> None:
@@ -954,24 +967,37 @@ class NilmRuntime:
                 w = r["mean"] * 1000.0 if unit == "kw" else r["mean"]
                 day = day_of(r)
                 base[day] = min(base.get(day, w), w)
+        # the total price of each past hour: the HAN's recorded energy price plus margin, transfer and tax
+        prices: dict[int, float] = {}
+        price_id = own("price_current")
+        if price_id and self.price_for:
+            got = await job(partial(stats, {price_id}, "hour", None, {"mean"}))
+            for r in (got or {}).get(price_id, []):
+                if r.get("mean") is not None:
+                    when = dt_util.as_local(dt_util.utc_from_timestamp(r["start"]))
+                    prices[int(r["start"]) // 3600] = self.price_for(r["mean"], when)
         this_day = today.date().isoformat()
         if self.meters.base_w is None and this_day in base:
             self.meters.base_w = base[this_day]          # today's always-on level, without waiting
-        measured: dict[str, dict[str, float]] = {}
+        measured: dict[str, dict[str, list[float]]] = {}       # day -> name -> [kWh, cost]
         counters = {c: m.name for eid, c in self._counters.items()
                     if (m := self.meters.meters.get(eid)) is not None and m.name in self.metered_appliances()}
         if counters:
-            got = await job(partial(stats, set(counters), "day", None, {"change"}))
+            got = await job(partial(stats, set(counters), "hour", None, {"change"}))
             for cid, name in counters.items():
                 for r in (got or {}).get(cid, []):
-                    if r.get("change") is not None:
-                        measured.setdefault(day_of(r), {})[name] = max(0.0, kwh(cid, r["change"]))
+                    if r.get("change") is None:
+                        continue
+                    used = max(0.0, kwh(cid, r["change"]))
+                    acc = measured.setdefault(day_of(r), {}).setdefault(name, [0.0, 0.0])
+                    acc[0] += used
+                    acc[1] += used * prices.get(int(r["start"]) // 3600, 0.0) / 100.0
         def cycles():
             out: dict[str, dict[str, list[float]]] = {}
             for label, begin, _end, wh in self.store.cycle_spans(start.timestamp()):
                 label = self._alias.get(label, label)
                 day = dt_util.as_local(dt_util.utc_from_timestamp(begin)).date().isoformat()
-                price = self.price_at(begin) if self.price_at else None
+                price = prices.get(int(begin) // 3600)
                 acc = out.setdefault(day, {}).setdefault(label, [0.0, 0.0])
                 acc[0] += wh / 1000.0
                 acc[1] += wh / 1000.0 * price / 100.0 if price is not None else 0.0
@@ -980,17 +1006,18 @@ class NilmRuntime:
         have = await self.hass.async_add_executor_job(self.store.usage_days)
         shown = self.appliances()
         for day, total in totals.items():
-            if day in have or day == this_day:
-                continue
+            if day == this_day:
+                continue            # (stored days keep their kWh; only a missing cost is filled in)
             exact = measured.get(day, {})
             rough = {n: v for n, v in estimated.get(day, {}).items() if n in shown and n not in exact}
-            room = max(0.0, total - sum(exact.values()))
-            scale = min(1.0, room / sum(v[0] for v in rough.values())) if rough and sum(v[0] for v in rough.values()) else 1.0
-            for n, v in exact.items():
-                rows.append((day, n, round(v, 2), None))
+            room = max(0.0, total - sum(v[0] for v in exact.values()))
+            est = sum(v[0] for v in rough.values())
+            scale = min(1.0, room / est) if est else 1.0
+            for n, (k, c) in exact.items():
+                rows.append((day, n, round(k, 2), round(c, 3) if c else None))
             for n, (k, c) in rough.items():
-                rows.append((day, n, round(k * scale, 2), round(c * scale, 3) if c else None))   # None: price not known
-            known = sum(exact.values()) + sum(v[0] for v in rough.values()) * scale
+                rows.append((day, n, round(k * scale, 2), round(c * scale, 3) if c else None))
+            known = sum(v[0] for v in exact.values()) + est * scale
             rows.append((day, "__total__", round(total, 2), None))
             rows.append((day, "__base__", round(min(base.get(day, 0.0) * 24 / 1000.0, max(0.0, total - known)), 2), None))
         if rows:
@@ -1232,6 +1259,9 @@ class NilmRuntime:
         for u in self._unsub:
             u()
         self._unsub.clear()
+        if self._edit_timer:
+            self._edit_timer()
+            self._edit_timer = None
         await self.hass.async_add_executor_job(self.store.close)
 
 
