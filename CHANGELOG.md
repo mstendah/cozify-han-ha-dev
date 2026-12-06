@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.16.4 – 2026-12-06
+
+The details of an appliance now describe how it is used, because that is what you recognise it by: how often it runs, how regularly, for how long, how much it draws, on how many phases, whether it starts at once or ramps up, whether it is pure heat or has a motor, at what time of day, and its latest starts. The consumption is one line below. *It is right* is shown only for a guess marked with "?", and *Rename* and *Remove* only for appliances that are not measured by a device.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `Appliance To Change` has the new attribute `pattern` (`runs`, `per_day`, `minutes`, `power_w`, `every_min`, `part`, `phases`, `instant`, `resistive`, `last`), from the named cycles of the last 14 days, or from the temperature runs for a fridge or freezer. `every_min` is given when at least 60 % of the gaps between starts are close to the typical gap.
+- Pressing *It is right* on an appliance that needs no confirming now says so, instead of "Pick an appliance first".
+- 1 new test (124 in all).
+
+</details>
+
 ## 1.16.3 – 2026-12-06
 
 A fridge or freezer with a temperature sensor inside is now found from the temperature alone. The live test of 1.16.0 showed that a compressor of about 100 W is too small to be seen reliably as a step in a whole house, while the temperature shows every run clearly.
