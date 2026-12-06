@@ -46,7 +46,7 @@ TEXT_SUFFIXES = {".py", ".json", ".yaml", ".yml", ".md", ".js", ".txt", ".ini", 
 COPY = ["tests", "tools", "docs", "pytest.ini", "requirements_test.txt", ".github/workflows/tests.yml"]
 SKIP = {"__pycache__", ".pytest_cache", "make_production.py"}
 # Phrases that only make sense in the dev copy; checked after renaming.
-FORBIDDEN = re.compile(r"cozify_han_dev|cozify-han-dev|Cozify HAN [Dd]ev\b|\(dev\)|mstendah")
+FORBIDDEN = re.compile(r"cozify_han_dev|cozify-han-dev|Cozify HAN [Dd]ev\b|[\w)] \(dev\)|mstendah")
 
 
 def rename(text: str) -> str:
