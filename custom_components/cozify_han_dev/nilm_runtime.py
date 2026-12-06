@@ -580,8 +580,8 @@ class NilmRuntime:
         out = {}
         for key, since in (("week", (now - timedelta(days=6)).date()), ("month", now.date().replace(day=1))):
             got = self.store.usage_since(since.isoformat())
-            total = got.pop("__total__", (0.0, 0.0))[0]
-            base = got.pop("__base__", (0.0, 0.0))[0]
+            total = got.pop("__total__", (0.0, None))[0]
+            base = got.pop("__base__", (0.0, None))[0]
             rows = sorted(({"name": n, "kwh": round(k, 1), "cost": round(c, 2) if c else None}
                            for n, (k, c) in got.items() if k >= 0.05), key=lambda r: -r["kwh"])
             known = sum(r["kwh"] for r in rows)
@@ -989,7 +989,7 @@ class NilmRuntime:
             for n, v in exact.items():
                 rows.append((day, n, round(v, 2), None))
             for n, (k, c) in rough.items():
-                rows.append((day, n, round(k * scale, 2), round(c * scale, 3) if c else None))
+                rows.append((day, n, round(k * scale, 2), round(c * scale, 3) if c else None))   # None: price not known
             known = sum(exact.values()) + sum(v[0] for v in rough.values()) * scale
             rows.append((day, "__total__", round(total, 2), None))
             rows.append((day, "__base__", round(min(base.get(day, 0.0) * 24 / 1000.0, max(0.0, total - known)), 2), None))

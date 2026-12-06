@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.15.7 – 2026-12-06
+
+The cost for 7 days and for the month is shown only when it is known for every day. Days read from history have no price, so a charger with 100 kWh showed the cost of today alone.
+
+**Do I need to do anything?** No. The cost appears by itself once the period consists of days counted live.
+
+<details>
+<summary>Technical details</summary>
+
+- `usage_since` returns no cost for an appliance when any day with at least 0.05 kWh has no stored cost.
+
+</details>
+
 ## 1.15.6 – 2026-12-06
 
 The week and month views and the always-on level no longer start empty: they are filled from what Home Assistant has already recorded. Tap an appliance card to see its details: power now, consumption and cost today, the last 7 days and this month, and its runs. The cards show the cost on a line of its own, so nothing is cut off.

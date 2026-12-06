@@ -263,10 +263,16 @@ class Store:
         self.db.commit()
 
     @_locked
-    def usage_since(self, day: str) -> dict[str, tuple[float, float]]:
-        """name -> (kWh, cost) summed from a day (YYYY-MM-DD) on."""
-        return {r["name"]: (r["kwh"] or 0.0, r["cost"] or 0.0) for r in self.db.execute(
-            "SELECT name, SUM(kwh) AS kwh, SUM(cost) AS cost FROM usage WHERE day>=? GROUP BY name", (day,))}
+    def usage_since(self, day: str) -> dict[str, tuple[float, float | None]]:
+        """name -> (kWh, cost) summed from a day (YYYY-MM-DD) on.
+
+        The cost is None when it is not known for every day the appliance used energy
+        (days read from history have no price), so a part of the cost is never shown as the whole.
+        """
+        return {r["name"]: (r["kwh"] or 0.0, None if r["missing"] else (r["cost"] or 0.0)) for r in self.db.execute(
+            "SELECT name, SUM(kwh) AS kwh, SUM(cost) AS cost,"
+            " SUM(CASE WHEN cost IS NULL AND kwh >= 0.05 THEN 1 ELSE 0 END) AS missing"
+            " FROM usage WHERE day>=? GROUP BY name", (day,))}
 
     # --- personal signatures -------------------------------------------
     @_locked
