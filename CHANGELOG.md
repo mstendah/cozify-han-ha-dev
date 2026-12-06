@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.13.2 – 2026-12-06
+
+EV chargers and smart plugs are shown as appliances right away, with today's energy read from the history Home Assistant has recorded. In 1.13.1 a charger appeared only after its phase split had been learned, which needs the charging to start or stop a few times; a car that was already charging stayed "Off". Now a charger or plug is on as soon as it draws power, with its power, energy and cost today. A recognised sauna guess is no longer shown next to your own sauna.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- A measured device with the role `charger` or no role is shown once it has drawn 100 W (or used 20 Wh today), unless it is in an excluded area, the meter never reacts to it, or it shows the meter itself. A car's own sensor is still shown only once its phase split shows that the meter follows it. Subtracting a device from the readings still waits for the learned phase split.
+- Of two devices that report the same load, the charger wins, then the more descriptive name ("Wallbox Left, Polestar" rather than "Left").
+- At start-up, today's energy and cost of each measured device are calculated from the recorder (its power since midnight, at the price of each moment), so a restart or an update no longer loses the morning. Without the recorder, counting starts at start-up as before.
+- 2 new tests (108 in all).
+
+</details>
+
 ## 1.13.1 – 2026-12-06
 
 EV charging is now counted once and shown as the charger. When a car and its charger both report the charging, the charger is the appliance (it is the one on this meter; the car's own sensor also shows charging somewhere else). Two cars charging at the same time no longer confuse the learning, and the chart *Where the electricity went today* shows kWh.
