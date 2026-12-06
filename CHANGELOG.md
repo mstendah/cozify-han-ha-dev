@@ -4,6 +4,24 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.15.1 – 2026-12-06
+
+Fixes found when 1.15.0 was tested on a real installation.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- Today's energy of measured devices was not read from history at start-up (it ran before Home Assistant had started). It now runs when Home Assistant has started, and reads the times in every format the recorder uses.
+- Standby is told from running right after a restart: the highest power of each measured device in the last two weeks comes from the statistics.
+- The names of recognised appliances are shown in the dashboard's own language (the user profile), also when Home Assistant itself is in another language.
+- An EV appliance you named from its events stayed on the dashboard next to the measured chargers. It is hidden now.
+- Fewer weak suggestions on the question card: at most two guesses from the library, then your own appliances.
+- A deprecation warning about `model` on child devices is gone.
+
+</details>
+
 ## 1.15.0 – 2026-12-06
 
 A large step towards consumption that explains itself. Each Cozify HAN is now a house with a name and its own rooms, the dashboard shows what is always on, the last week and month per appliance, and you can rename, merge, confirm or remove appliances. Heat pumps and other devices that measure their own power are shown, wash and dish programs count as one run, and the names of recognised appliances follow the language of Home Assistant.

@@ -60,6 +60,17 @@ def _clean_sensor_name(name: str) -> str:
     return name or prev
 
 
+def _timestamp(value) -> float | None:
+    """A time from the recorder: a datetime, an ISO string or seconds."""
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        value = dt_util.parse_datetime(value)
+    return value.timestamp() if value is not None else None
+
+
 AUTO_APPLIANCE_N = 5    # a name given automatically becomes an appliance after this many cycles in 30 days
 # Integrations of fixed EV chargers, and of cars (whose own sensor also shows charging elsewhere).
 CHARGER_PLATFORMS = {"wallbox", "ocpp", "easee", "zaptec", "go_echarger", "goecharger", "tesla_wall_connector",
@@ -218,7 +229,7 @@ class NilmRuntime:
             if area_id in exclude_areas:
                 continue
             if HAN_DEVICE.search(e.entity_id) or (dev and any(
-                    HAN_DEVICE.search(x or "") for x in (dev.name, dev.name_by_user, dev.model))):
+                    HAN_DEVICE.search(x or "") for x in (dev.name, dev.name_by_user, getattr(dev, "model", None)))):
                 continue
             domain = e.entity_id.split(".")[0]
             dc = e.device_class or e.original_device_class
@@ -371,7 +382,7 @@ class NilmRuntime:
             e["similar"] = sum(1 for o in recent if o["phases"] == e["phases"]
                                and abs(o["power_w"] - e["power_w"]) <= 0.2 * e["power_w"])
             got = self.store.get_cycle(e["id"])
-            guesses = [sig.name for sig, sc in (self.engine.library.match(got[0], top=6) if got else []) if sc >= 0.15]
+            guesses = [sig.name for sig, sc in (self.engine.library.match(got[0], top=6) if got else []) if sc >= 0.3][:2]
             names: list[str] = []
             for n in [e["suggestion"], *guesses, *mine]:
                 n = self._alias.get(n, n) if n else n
@@ -408,16 +419,20 @@ class NilmRuntime:
                            else guess_category(name))
                     for name, m in self.metered_appliances().items()}
         out: dict[str, str] = {}
+        hidden: set[str] = set()
         for sig in self.engine.library.sigs:
             if sig.source != "personal":
                 continue
             # an EV charger you named from its events is now measured by the charger itself
             if "ev" in (sig.category, guess_category(sig.name)) and "ev" in measured.values():
+                hidden.add(sig.name)
                 continue
             out.setdefault(sig.name, sig.category)
         for name, category in measured.items():
             out.setdefault(name, category)
         for name, category in self._auto_names.items():
+            if name in hidden or (category == "ev" and "ev" in measured.values()):
+                continue
             out.setdefault(name, category)
         return out
 
@@ -815,23 +830,25 @@ class NilmRuntime:
         except Exception as err:  # noqa: BLE001 - the recorder may be busy or purged; live data still counts
             _LOGGER.debug("No history for today's appliance energy: %s", err)
             return
-        now = end.timestamp()
+        now, done = end.timestamp(), 0
         for eid, rows in (states or {}).items():
             m = self.meters.meters.get(eid)
             if m is None:
                 continue
+            current = self.hass.states.get(eid)
+            unit = str((current.attributes.get("unit_of_measurement") if current else None) or "W").lower()
             points = []
             for row in rows:
                 state = row.get("state") if isinstance(row, dict) else getattr(row, "state", None)
-                changed = row.get("last_changed") if isinstance(row, dict) else getattr(row, "last_changed", None)
-                if isinstance(changed, str):
-                    changed = dt_util.parse_datetime(changed)
+                changed = (row.get("last_changed") or row.get("last_updated")) if isinstance(row, dict) \
+                    else getattr(row, "last_changed", None)
+                ts = _timestamp(changed)
                 value = to_float(state)
-                if changed is None or value is None:
+                if ts is None:
                     continue
-                unit = str((self.hass.states.get(eid).attributes.get("unit_of_measurement")
-                            if self.hass.states.get(eid) else "W") or "W").lower()
-                points.append((max(changed.timestamp(), start.timestamp()), value * 1000.0 if unit == "kw" else value))
+                # "unavailable" ends the interval before it: the power is not known from then on
+                points.append((max(ts, start.timestamp()), 0.0 if value is None else
+                               (value * 1000.0 if unit == "kw" else value)))
             wh = cost = peak = 0.0
             for (t0, w), (t1, _) in zip(points, [*points[1:], (now, 0.0)]):
                 if w <= 0 or t1 <= t0:
@@ -845,11 +862,36 @@ class NilmRuntime:
             if wh > m.wh:                      # the recorder saw the whole day; live counting only part of it
                 m.wh, m.cost = wh, max(m.cost, cost)
             m.peak = max(m.peak, peak)
+            done += 1
+        _LOGGER.info("Today's energy of %s measured devices read from history", done)
+        await self._async_peaks(ids)
         await self.hass.async_add_executor_job(self.save_daily)
         if self.on_new_appliance:
             self.on_new_appliance()
         for ent in self.listeners:
             ent.async_write_ha_state()
+
+    async def _async_peaks(self, ids: list[str]) -> None:
+        """The highest power of each measured device in the last two weeks (from the statistics),
+        so that standby is told from running right after a restart."""
+        try:
+            from homeassistant.components.recorder import get_instance
+            from homeassistant.components.recorder.statistics import statistics_during_period
+
+            got = await get_instance(self.hass).async_add_executor_job(partial(
+                statistics_during_period, self.hass, dt_util.utcnow() - timedelta(days=14), None,
+                set(ids), "day", None, {"max"}))
+        except Exception as err:  # noqa: BLE001 - statistics are a bonus
+            _LOGGER.debug("No statistics for the measured devices: %s", err)
+            return
+        for eid, rows in (got or {}).items():
+            m = self.meters.meters.get(eid)
+            state = self.hass.states.get(eid)
+            if m is None or not rows:
+                continue
+            unit = str((state.attributes.get("unit_of_measurement") if state else None) or "W").lower()
+            top = max((r.get("max") or 0.0) for r in rows)
+            m.peak = max(m.peak, top * 1000.0 if unit == "kw" else top)
 
     async def async_learn_from_history(self, days: int = 7,
                                        phase_entities: list[str] | None = None) -> dict:
