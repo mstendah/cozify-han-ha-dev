@@ -4,6 +4,25 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.19.1 – 2026-12-06
+
+Fixes found with the first real pulses after 1.19.0. An appliance could be shown as running for hours because one of its off-steps was missed; a pulse was lost when the level had drifted a little just before it; a small appliance (the fridge) showed no week or month in its details. The export now also has one row per use of an appliance, and old events that a measured charger explains are no longer asked about.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- Detector: a level that drifts less than a step for three readings is followed instead of keeping a transition open (seen live: 475 to 527 W, then a 2.1 kW pulse that was lost).
+- Engine: two or three off-steps within 30 s are taken together to undo one on-step, as on-steps already were (the phases of one load read a sample apart left the on-step open).
+- Running: an open on-step older than the longest time the starter signature allows is not that appliance.
+- Details of an appliance read its week and month from every row, not from the ten biggest shown in the table.
+- `export_cycles` also returns `runs` with `run_columns` (name, start, end, pulses, on_seconds, wh): named cycles of one appliance within its hold time (5 minutes; 20 for programs and saunas) are one run, and the energy is the sum over the pulses. `tools/fetch_cycles.py` writes them to `runs-YYYY-MM-DD.csv`.
+- After a start, unknown events of 3 kW or more are compared with the recorded power of the measured chargers (5-minute statistics): when a charger drew at least 60 % of the event's power at that time, the event is masked with the charger's name.
+- 3 new tests (141 in all).
+
+</details>
+
 ## 1.19.0 – 2026-12-06
 
 Short pulses are now seen. A coffee machine's heater, or any thermostat, switches on for 10 to 30 seconds at a time; with a reading every 10 seconds such a pulse never "settled", so one coffee was stored as one wrong event or as nothing. A measured device (a plug in front of an appliance) can now be given your own name: give it the name of an appliance you already named and the two become one, measured exactly.
