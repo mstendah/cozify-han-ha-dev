@@ -4,6 +4,26 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.21.2 – 2026-12-06
+
+*Tell about an appliance* now has a field of its own for brand and model, between the name and the description. The brand and model make a description exact instead of vague: a known model gets the right figures at once, and an unknown one can be looked up in the manufacturer's documentation and added for everyone.
+
+Also new: a guess marked with "?" can be called wrong. *Wrong guess* sends its events back to be asked about and stops that guess for that kind of consumption; the same consumption may come back later as another appliance.
+
+**Do I need to do anything?** No. Descriptions already written keep working, with the model in the text.
+
+<details>
+<summary>Technical details</summary>
+
+- Step `describe`: new optional field `appliance_model`; a described appliance is stored as name, model and text. The model is looked for in both the field and the text. Only a name (no model, no text) removes the appliance.
+- `export_cycles`: each item of `described` has `brand_model` (as typed) next to `model` (the catalogue entry it matched, or null).
+- Wrong guess: for an appliance that is a guess, the remove button is now *Wrong guess*. Its cycles become unknown again and the starter signature is not matched for that kind of cycle (same number of phases, power within about 20 %, and the neighbouring steps) any more (table `wrong`). The name is not put on the rejected list, so the same appliance can still be guessed for another kind of cycle. For an appliance you named, the button is still *Remove*.
+- Two appliances the home is known to have (a named model or a description) that fit a cycle about as well (within 0.1 in score) leave the event to be asked about instead of picking one. Seen live: a dishwasher's heating steps were named after the washing machine, both about 2 kW on one phase.
+- Miele G 6995 SCVi XXL: `power_w` 1950 and `measured` from a whole Automatic programme (heating at 1.96-1.98 kW three times, pump about 130 W, about 1.3 kWh).
+- 2 new tests (152 in all).
+
+</details>
+
 ## 1.21.1 – 2026-12-06
 
 Nine more known models, each checked against the manufacturer's documentation: Jura E8, Miele TWE720 WP (heat-pump dryer), Miele G 6995 SCVi XXL, Miele WMH 121 WPS, Miele K 28202 D, Miele FN 28262, and Siemens BF634RGS1 (microwave), HM876GDS6S (oven with microwave) and EX677LYC1E (induction hob). A heat-pump dryer has no 2 kW heater, so the generic dryer guess is switched off for a home that has one.
