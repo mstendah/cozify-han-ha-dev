@@ -4,7 +4,7 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
-## 1.16.2 – 2026-12-06
+## 1.16.3 – 2026-12-06
 
 A fridge or freezer with a temperature sensor inside is now found from the temperature alone. The live test of 1.16.0 showed that a compressor of about 100 W is too small to be seen reliably as a step in a whole house, while the temperature shows every run clearly.
 
@@ -13,7 +13,7 @@ A fridge or freezer with a temperature sensor inside is now found from the tempe
 <details>
 <summary>Technical details</summary>
 
-- Every 10 minutes the 5-minute statistics of such sensors are read for three days. The appliance runs while the temperature falls (at least 0.4 °C over 10 minutes or more). Its power is the median of what the house draws more during the runs than just before them; it is accepted between 30 and 500 W when the house draws more in at least 60 % of the runs. The lowest reading of each five minutes is used, so short spikes of other appliances do not disturb it. `thermal_note` in the status sensor tells what was found.
+- Every 10 minutes the 5-minute statistics of such sensors are read for three days. The appliance runs while the temperature falls (at least 0.4 °C over 10 minutes or more). Its power is the median of what the house draws more during the runs than just before them; it is accepted between 20 and 500 W when the house draws more in at least 60 % of the runs. The lowest reading of each five minutes is used, so short spikes of other appliances do not disturb it. `thermal_note` in the status sensor tells what was found.
 - The appliance is shown as measured: running now, energy and cost today from the length of today's runs. A fridge guessed from the starter library is hidden next to it. The status sensor lists these appliances as `thermal`.
 - 1 new test (123 in all).
 
