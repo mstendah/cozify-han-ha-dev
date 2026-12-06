@@ -9,7 +9,7 @@ The biggest update since the first release, developed and run in a separate test
 - **Electricity price sensor** from `/prices`, with all known 15-minute slots as an attribute.
 - **Price and cost**: a four-step guide (*Price and tariffs*) for margin, tax, monthly fees and flat, day/night or seasonal transfer tariffs gives the price you really pay, the cost of today and this month, and a *Cheap Electricity Now* sensor.
 - **Lighter on the device**: status and settings cached for 5 minutes, one request per poll instead of four.
-- **Appliance learning** (experimental, **off by default**, fully local): recognises appliances from per-phase power steps, learns from your names and from devices Home Assistant already has, measured devices (EV chargers, plugs) become appliances by themselves and a car and its charger are counted once, one on/off entity per appliance, a split of today's consumption into appliances, always-on and the unidentified rest, a week and month table, one-tap naming and corrections from the dashboard, a name and rooms per HAN for several houses, learning from recorded history.
+- **Appliance learning** (experimental, **off by default**, fully local): recognises appliances from per-phase power steps, learns from your names and from devices Home Assistant already has, measured devices (EV chargers, plugs) become appliances by themselves and a car and its charger are counted once, one on/off entity per appliance, a split of today's consumption into appliances, always-on and the unidentified rest, a week and month table, one-tap naming and corrections from the dashboard, a name and rooms per HAN for several houses, learning from recorded history, and a household page (heating and big appliances) so that what the home does not have is never guessed and evidence (a measured charger, a warm sauna) decides before the power.
 - **Ready-made dashboard** (dashboard strategy) with a normal and an advanced layout, in English, Finnish and Swedish, tested on a phone and a computer.
 - Setup and options in **English, Finnish and Swedish**.
 
@@ -26,7 +26,7 @@ Nothing is renamed and no history is lost when upgrading from 1.0.14:
 
 ## Testing
 
-- 126 automated tests (pytest-homeassistant-custom-component): config flow and discovery, caching, SSE parsing, reconnect and fallback, price sensor, price and cost with the tariff guide, appliance learning, history learning with the recorder, naming entities, the dashboard websocket command, and the 1.0.14 compatibility check.
+- 133 automated tests (pytest-homeassistant-custom-component): config flow and discovery, caching, SSE parsing, reconnect and fallback, price sensor, price and cost with the tariff guide, appliance learning, history learning with the recorder, naming entities, the dashboard websocket command, and the 1.0.14 compatibility check.
 - New workflow `.github/workflows/tests.yml` runs them on every push and pull request, next to the existing hassfest and HACS validation.
 - In daily use on a real installation (firmware 1.0.1.17, three phases, two EV chargers, sauna, heat pumps) since November 2026.
 

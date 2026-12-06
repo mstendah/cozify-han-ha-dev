@@ -4,6 +4,26 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.18.0 – 2026-12-06
+
+The learning now looks at the evidence before it names a big load. A sauna heater, a car charger and a water heater can all draw about 7 kW on three phases, so the power alone cannot tell them apart. A charger that measures itself is never guessed from a step on the meter, the sauna is only named when its temperature sensor shows it is warm or warming, and the appliance you named yourself always wins over a starter guess. When nothing supports a name the event is left for you to name. A new page, *Configure → Household*, asks how the home is heated and which big appliances it has: what you leave unticked is never guessed.
+
+**Do I need to do anything?** Open *Configure → Household* and answer the two questions (a minute). Earlier automatic names of loads above 3 kW are decided again once after the update, so a few events may come back as questions.
+
+<details>
+<summary>Technical details</summary>
+
+- Household: options step `household` with `household_heating` (district, electric, heat_pump, other) and `household_appliances` (ev, sauna, air_heat_pump, water_heater, floor_heating, car_heater, dishwasher, washer, dryer). Starter signatures of unticked kinds are skipped in matching, in the one-tap suggestions and in what is shown as running. With district heating a room getting warmer is not matched to runs as an electric heater. Nothing is skipped before the questions are answered. A name typed by the user always works.
+- Evidence before score: a starter match at a power where one of the user's signatures fits (same phases, power within 1.5 times its tolerance, shape not far off) takes the user's name. Above 3 kW, starter matches of different kinds within 0.1 in score leave the event unknown. A match of the kind `ev` is not used while a charger is measured: the event is masked when a charger changed power within the late window, else left unknown. A match of the kind `sauna` needs a sauna temperature (entity or name with sauna/bastu/kiuas) of at least 40 °C or rising 1.5 °C in 15 minutes when one exists; live events only.
+- Thermostat loads (categories sauna, heating, water): personal signatures no longer have a duration range, so 20-second pulses and the first hour of heating are the same appliance. A sauna's pulses within 20 minutes are one run in the pattern and in "running".
+- Meters are not loads: a device with three per-phase power sensors, three voltages and nothing to control is not followed when its manufacturer is Cozify or it has no room. When a device has a total power sensor, its per-phase power sensors are not followed (they counted the device twice). A device without a name is not followed.
+- One-time on upgrade (database version 5): automatic names (`auto:seed`, `auto:personal`) of cycles of 3 kW or more are removed and decided again with the user's signatures; `metered` names that are a Cozify HAN are removed.
+- Events to name are listed biggest first (was newest first).
+- `export_cycles` also returns `household` and `measured` (names of measured devices). `tools/export_cycles.py --all` writes every cycle with the service's columns; new `tools/fetch_cycles.py` fetches them over the REST API into a dated CSV (`HA_URL`, `HA_TOKEN` from the environment).
+- 7 new tests (133 in all).
+
+</details>
+
 ## 1.17.1 – 2026-12-06
 
 A fridge or freezer that is found from its own temperature sensor is now described as that ("Seen in its own temperature") instead of as measured by a device. The name field is hidden for appliances that cannot be renamed, and the fridge gets its last days in the week and month views at once.
