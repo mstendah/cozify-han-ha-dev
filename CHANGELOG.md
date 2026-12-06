@@ -4,6 +4,25 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.19.0 – 2026-12-06
+
+Short pulses are now seen. A coffee machine's heater, or any thermostat, switches on for 10 to 30 seconds at a time; with a reading every 10 seconds such a pulse never "settled", so one coffee was stored as one wrong event or as nothing. A measured device (a plug in front of an appliance) can now be given your own name: give it the name of an appliance you already named and the two become one, measured exactly.
+
+**Do I need to do anything?** Only if a plug measures an appliance you have named: pick the plug on the appliances page, type the appliance's name and press *Rename*.
+
+<details>
+<summary>Technical details</summary>
+
+- Step detector: a phase that leaves its level by at least the threshold and returns to within half a threshold of it is a finished pulse. An on-step is emitted at the first high sample and an off-step at the first sample after the last high one, with the median of the high samples as the size. A sample below 60 % of the pulse's top is a reading across an edge and is not a level. A pulse seen in one sample only must be at least three thresholds (240 W) high. A level that only wandered and came back ends the transition. Longer steps settle as before.
+- Checked against a real session (Jura E8, 2026-12-06 09:47 UTC, a plug as ground truth): four pulses, 80 s of heating, 31.7 Wh against the plug's 29 Wh (a reading across an edge counts whole). Before: one event of 8 Wh under another name. The session is a regression test, also started right after a reload.
+- Personal signatures have no shortest duration any more (they kept a longest one, except for thermostat loads).
+- A measured device can be renamed from the dashboard (`meter_names` in the database). With the name of a named appliance it is that appliance: one entity, energy from the device's counter.
+- A plug that rises and falls within a minute twice is a pulsing load: it is never subtracted from the meter (its readings lag) and counts as running for 3 minutes after its last pulse.
+- The on/off entity of an appliance that no longer exists (renamed, merged, removed) is removed from the entity registry.
+- 5 new tests (138 in all).
+
+</details>
+
 ## 1.18.0 – 2026-12-06
 
 The learning now looks at the evidence before it names a big load. A sauna heater, a car charger and a water heater can all draw about 7 kW on three phases, so the power alone cannot tell them apart. A charger that measures itself is never guessed from a step on the meter, the sauna is only named when its temperature sensor shows it is warm or warming, and the appliance you named yourself always wins over a starter guess. When nothing supports a name the event is left for you to name. A new page, *Configure → Household*, asks how the home is heated and which big appliances it has: what you leave unticked is never guessed.
