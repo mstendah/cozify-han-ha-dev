@@ -35,6 +35,9 @@ CREATE TABLE IF NOT EXISTS usage (
   day TEXT, name TEXT, kwh REAL, cost REAL, PRIMARY KEY (day, name)
 );
 CREATE TABLE IF NOT EXISTS rejected (name TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS series (
+  bucket TEXT PRIMARY KEY, entity TEXT, name TEXT, direction TEXT, share REAL, margin REAL, runs INTEGER
+);
 CREATE TABLE IF NOT EXISTS peaks (entity TEXT PRIMARY KEY, peak REAL);
 CREATE TABLE IF NOT EXISTS meters (
   entity TEXT PRIMARY KEY, sxx REAL, sxy1 REAL, sxy2 REAL, sxy3 REAL, n INTEGER
@@ -243,6 +246,32 @@ class Store:
                 for r in self.db.execute(
                     "SELECT label, dp1, dp2, dp3, start, end FROM cycles WHERE label IS NOT NULL"
                     " AND status IN ('auto','labelled') AND end IS NOT NULL AND start>=? ORDER BY start", (since,))]
+
+    # --- series: a temperature that follows one kind of run -----------------------
+    @_locked
+    def runs_since(self, since: float) -> list[sqlite3.Row]:
+        """Finished cycles that are not named by the user, masked or ignored."""
+        return self.db.execute(
+            "SELECT id, start, end, dp1, dp2, dp3, status, label, label_src FROM cycles WHERE end IS NOT NULL"
+            " AND start>=? AND status IN ('new','auto') AND COALESCE(label_src,'') NOT IN ('user','auto:personal','metered')"
+            " ORDER BY start", (since,)).fetchall()
+
+    @_locked
+    def name_runs(self, ids: list[int], name: str, score: float) -> int:
+        self.db.executemany("UPDATE cycles SET label=?, label_src='auto:series', score=?, status='auto' WHERE id=?",
+                            [(name, score, cid) for cid in ids])
+        self.db.commit()
+        return len(ids)
+
+    @_locked
+    def save_series(self, rows: list[tuple]) -> None:
+        self.db.execute("DELETE FROM series")
+        self.db.executemany("INSERT INTO series VALUES (?,?,?,?,?,?,?)", rows)
+        self.db.commit()
+
+    @_locked
+    def load_series(self) -> dict[str, dict]:
+        return {r["bucket"]: dict(r) for r in self.db.execute("SELECT * FROM series")}
 
     # --- consumption per day (week and month views) ---------------------------
     @_locked

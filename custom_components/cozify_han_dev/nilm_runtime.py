@@ -23,7 +23,8 @@ from .const import DOMAIN
 from .nilm import Library, Model, NilmEngine, Store
 from .nilm.categories import guess_category
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
-from .nilm.meters import LATE_WINDOW_S, Meters, TrendTracker
+from .nilm import series as series_mod
+from .nilm.meters import LATE_WINDOW_S, Meters, TrendTracker, cycle_bucket
 from .nilm.store import signature_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -116,6 +117,8 @@ class NilmRuntime:
         library = Library.load_seed(hass.config.language)
         store.translate_labels(library.other_names)
         self.engine = NilmEngine(store, library=library, mask_pred=self._masked, model=model)
+        self.series: dict[str, dict] = store.load_series()   # kind of run -> the temperature that follows it
+        self._rejected: set[str] = set()
         self._apply_rejected()
         self.runs: dict[str, dict] = {}
         self.history: dict = {}
@@ -178,7 +181,12 @@ class NilmRuntime:
         return self.meters.changing(ts) or False
 
     def _namer(self, cyc) -> str | None:
-        return self.meters.match(cyc.start, cyc.total_w)
+        """A device that measures the same step, else the temperature series this kind of run belongs to."""
+        name = self.meters.match(cyc.start, cyc.total_w)
+        if name:
+            return name
+        rule = self.series.get(cycle_bucket(cyc.n_phases, cyc.total_w))
+        return rule["name"] if rule and rule["name"] not in self._rejected else None
 
     def _save_meter(self, m) -> None:
         self.store.save_meter(m.entity_id, m.sxx, m.sxy, m.n)
@@ -422,6 +430,9 @@ class NilmRuntime:
             "subtracted_w": round(sum(m.watts for m in self.meters.subtracted())),
             "hints": hints,
             "unreliable": sorted(self.engine.unreliable),
+            "series": [{"name": r["name"], "sensor": self._names.get(r["entity"], r["entity"]),
+                        "direction": r["direction"], "share": r["share"], "runs": r["runs"]}
+                       for r in self.series.values()],
             "named_appliances": sorted(self.appliances()),
             "model_loaded": self.engine.model is not None,
             "last_history": self.last_history,
@@ -680,7 +691,7 @@ class NilmRuntime:
         await self.async_appliances_changed()
 
     def _apply_rejected(self) -> None:
-        gone = self.store.rejected()
+        gone = self._rejected = self.store.rejected()
         self.engine.library.sigs = [s for s in self.engine.library.sigs if s.source == "personal" or s.name not in gone]
 
     async def async_appliances_changed(self) -> None:
@@ -919,6 +930,10 @@ class NilmRuntime:
         await self._async_peaks(ids)
         await self._async_counter_bases(start)
         try:
+            await self.async_match_series()
+        except Exception as err:  # noqa: BLE001 - a bonus; the rest works without it
+            _LOGGER.warning("Temperature series could not be compared: %s", err)
+        try:
             await self._async_history_usage()
         except Exception as err:  # noqa: BLE001 - past days are a bonus; today still counts live
             _LOGGER.warning("Past days could not be read from history: %s", err)
@@ -927,6 +942,59 @@ class NilmRuntime:
             self.on_new_appliance()
         for ent in self.listeners:
             ent.async_write_ha_state()
+
+    def _series_name(self, entity: str, direction: str) -> str:
+        """The appliance behind a temperature: the sensor's own name for a fridge or sauna, else the room and what it does."""
+        name = self._names.get(entity, entity)
+        if APPLIANCE_WORDS.search(name):
+            return name
+        words = {"sv": ("värme", "kyla"), "fi": ("lämmitys", "jäähdytys")}.get(
+            (self.hass.config.language or "en")[:2], ("heating", "cooling"))
+        return f"{name}: {words[0] if direction == 'heating' else words[1]}"
+
+    async def async_match_series(self, days: int = 3, temps: dict | None = None) -> dict:
+        """Compare every followed temperature with every kind of run over the last days, and
+        name the runs a temperature clearly follows (a fridge, a freezer, a water heater)."""
+        since = dt_util.utcnow() - timedelta(days=days)
+        sensors = [eid for eid, kind in self._kind.items() if kind == "temperature"]
+        if temps is None:
+            if not sensors or "recorder" not in self.hass.config.components:
+                return {}
+            from homeassistant.components.recorder import get_instance
+            from homeassistant.components.recorder.statistics import statistics_during_period
+
+            got = await get_instance(self.hass).async_add_executor_job(partial(
+                statistics_during_period, self.hass, since, None, set(sensors), "5minute", None, {"mean"}))
+            temps = {eid: [(float(r["start"]), float(r["mean"])) for r in rows if r.get("mean") is not None]
+                     for eid, rows in (got or {}).items()}
+        temps = {eid: rows for eid, rows in temps.items() if len(rows) >= 50}
+
+        def work() -> dict:
+            groups: dict[str, list[tuple[float, float]]] = {}
+            ids: dict[str, list[int]] = {}
+            for r in self.store.runs_since(since.timestamp()):
+                dp = [abs(r["dp1"]), abs(r["dp2"]), abs(r["dp3"])]
+                top = max(dp)
+                bucket = cycle_bucket(sum(1 for v in dp if top and v >= 0.25 * top), sum(dp))
+                groups.setdefault(bucket, []).append((r["start"], r["end"]))
+                ids.setdefault(bucket, []).append(r["id"])
+            found = series_mod.best_matches(temps, groups)
+            rows, rules = [], {}
+            for bucket, (entity, v) in found.items():
+                name = self._series_name(entity, v["direction"])
+                if name in self._rejected:
+                    continue
+                rows.append((bucket, entity, name, v["direction"], v["share"], v["margin"], v["runs"]))
+                rules[bucket] = {"bucket": bucket, "entity": entity, "name": name, **v}
+                self.store.name_runs(ids[bucket], name, v["share"])
+            self.store.save_series(rows)
+            return rules
+
+        self.series = await self.hass.async_add_executor_job(work)
+        _LOGGER.info("Temperature series: %s kinds of runs matched (%s sensors compared)", len(self.series), len(temps))
+        if self.series:
+            await self.async_appliances_changed()
+        return self.series
 
     async def _async_history_usage(self, days: int = 35) -> None:
         """Fill the week and month views, and today's always-on level, from what is already recorded.

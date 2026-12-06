@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.16.0 – 2026-12-06
+
+Appliances are now also found from whole series: if a temperature turns the same way after most runs of one kind of power step, and not at other times, that step is named after the temperature. A fridge with a temperature sensor inside is found from its compressor runs; the same works for a freezer, a water heater or a heat pump against the room temperature. No model is needed, only what Home Assistant has already recorded.
+
+**Do I need to do anything?** No. The comparison runs at start-up over the last three days. An appliance found this way is marked with "?" until you confirm it.
+
+<details>
+<summary>Technical details</summary>
+
+- For every followed temperature (5-minute statistics) and every kind of run (phases and power bucket, at least 10 runs of 5 minutes or more): the change of the temperature while the appliance ran minus its change in the same time before, read five minutes late. The temperature follows the runs when it turns by 0.2 °C or more the same way in at least 70 % of them, and at least 30 percentage points more often than for the same runs moved in time. A sensor is given to one kind of run only.
+- The matched runs are named (`auto:series`), and new runs of that kind are named when they end. The rules are kept in the table `series` and shown as `series` in the attributes of the learning status sensor. A sensor of a fridge, freezer, sauna or water heater gives its own name; a room temperature gives "room: heating" or "room: cooling".
+- 2 new tests (122 in all).
+
+</details>
+
 ## 1.15.7 – 2026-12-06
 
 The cost for 7 days and for the month is shown only when it is known for every day. Days read from history have no price, so a charger with 100 kWh showed the cost of today alone.
