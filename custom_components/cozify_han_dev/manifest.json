@@ -23,7 +23,7 @@
   "documentation": "https://github.com/mstendah/cozify-han-ha-dev",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/mstendah/cozify-han-ha-dev/issues",
-  "version": "1.15.2",
+  "version": "1.15.3",
   "zeroconf": [
     {
       "type": "_http._tcp.local.",

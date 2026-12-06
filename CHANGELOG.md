@@ -4,6 +4,20 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.15.3 – 2026-12-06
+
+Two more fixes from the live test: a plug whose power is not recorded in the history showed too little energy and stayed "Running" on standby.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- A measured device with an energy counter of its own (`state_class: total_increasing` on the same device) uses the counter for today's energy: the reading now minus the reading at midnight from the hourly statistics.
+- A load under 100 W that has stayed at the same level for half an hour is standby, also right after a restart when its highest power is not known yet.
+
+</details>
+
 ## 1.15.2 – 2026-12-06
 
 Fixes found when 1.15.0 was tested on a real installation.
