@@ -23,7 +23,7 @@ from .const import DOMAIN
 from .nilm import Model, NilmEngine, Store
 from .nilm.categories import guess_category
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
-from .nilm.meters import RUNNING_W, Meters, TrendTracker
+from .nilm.meters import LATE_WINDOW_S, Meters, TrendTracker
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -103,6 +103,7 @@ class NilmRuntime:
         self._meter_sums = store.load_meters()
         self._daily = store.load_daily(dt_util.now().date().isoformat())   # metered energy so far today
         self._auto_names: dict[str, str] = {}      # automatically recognised appliances: name -> category
+        self._alias: dict[str, str] = {}           # recognised name -> the user's own appliance of that kind
         self.total_today = None                    # set by the sensor platform: kWh imported today
         self.trends = TrendTracker()
         self._names: dict[str, str] = {}
@@ -264,6 +265,7 @@ class NilmRuntime:
         if kind == "power":
             watts = self._watts(new)
             if watts is None:
+                self.meters.mark(eid, now)
                 return
             self.meters.set_value(eid, now, watts)
             s_new, s_old = context_state(str(watts)), context_state(str(self._watts(old))) if old else None
@@ -304,7 +306,16 @@ class NilmRuntime:
             self.save_daily()
         auto = {n: c for n, c in self.store.auto_labels(_now() - 30 * 86400).items() if c >= AUTO_APPLIANCE_N}
         by_name = {sig.name: sig.category for sig in self.engine.library.sigs}
-        self._auto_names = {n: by_name.get(n) or guess_category(n) for n in auto}
+        names = {n: by_name.get(n) or guess_category(n) for n in auto}
+        # A recognised sauna or EV charger is the same thing as the one you named: count it there.
+        own = {}
+        for sig in self.engine.library.sigs:
+            if sig.source == "personal":
+                for kind in {sig.category, guess_category(sig.name)} & SINGLE:
+                    own.setdefault(kind, sig.name)
+        self._alias = {n: own[k] for n, c in names.items()
+                       for k in [guess_category(n) if guess_category(n) in SINGLE else c] if k in own and own[k] != n}
+        self._auto_names = {n: c for n, c in names.items() if n not in self._alias}
         kinds: dict[str, int] = {}
         for k in self._kind.values():
             kinds[k] = kinds.get(k, 0) + 1
@@ -373,10 +384,7 @@ class NilmRuntime:
             out.setdefault(sig.name, sig.category)
         for name, category in measured.items():
             out.setdefault(name, category)
-        kinds = set(out.values()) | {guess_category(n) for n in out}
         for name, category in self._auto_names.items():
-            if category in SINGLE and category in kinds:
-                continue
             out.setdefault(name, category)
         return out
 
@@ -398,15 +406,21 @@ class NilmRuntime:
         """
         m = self.metered_appliances().get(name)
         if m is not None:
-            return m.watts >= RUNNING_W
+            return self.meters.running(m)
         now = now or _now()
-        last = self.seen.get(name)
-        if last and now - last["end"] < HOLD_S:
+        names = {name, *(a for a, own in self._alias.items() if own == name)}
+        if any(last and now - last["end"] < HOLD_S for last in map(self.seen.get, names)):
             return True
-        for ev, sig, sc in self.engine.active_estimates():
-            if sig is not None and sig.name == name and sc >= 0.55:
+        for ev, sig, sc in self.active_estimates():
+            if sig is not None and sig.name in names and sc >= 0.55:
                 return True
         return False
+
+    def active_estimates(self) -> list:
+        """Open on-steps, without those a measured device explains (a charger that just started)."""
+        return [(ev, sig, sc) for ev, sig, sc in self.engine.active_estimates()
+                if self.meters.match(ev.ts, abs(ev.total), LATE_WINDOW_S) is None
+                and not (abs(ev.total) >= 1000 and self.meters.charger_busy(ev.ts))]
 
     def energy_kwh(self, name: str) -> float:
         """Energy today: from the device's own readings when it has them, else from its cycles."""
@@ -444,6 +458,7 @@ class NilmRuntime:
         energy: dict[str, float] = {}
         cost: dict[str, float] = {}
         for label, wh, start in self.store.labelled_cycles(midnight):
+            label = self._alias.get(label, label)
             energy[label] = energy.get(label, 0.0) + wh
             price = self.price_at(start) if self.price_at else None
             if price is not None:       # each cycle at the price of the time it started

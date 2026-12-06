@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.13.3 – 2026-12-06
+
+Two false "Running" states are gone, and a recognised sauna heater is counted as the sauna you named instead of getting a card of its own. A plug that only feeds standby (a TV cabinet idling at 50 W) is now off; it is on when it draws real power. And a power step that comes from an EV charger changing its power is no longer shown as another appliance, such as the sauna.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- A measured device is running above 30 W and above 30 % of the highest power it has shown.
+- An open on-step is not shown as a running appliance when a measured device rose by about the same power within 150 s (cloud sensors report late), or, for steps of 1 kW or more, when a charger changed its power or became unavailable within 150 s.
+- A recognised sauna or EV charger is merged into your own appliance of that kind: its energy and running state count there (1.13.2 hid it only when the categories matched exactly).
+- 2 new tests (110 in all).
+
+</details>
+
 ## 1.13.2 – 2026-12-06
 
 EV chargers and smart plugs are shown as appliances right away, with today's energy read from the history Home Assistant has recorded. In 1.13.1 a charger appeared only after its phase split had been learned, which needs the charging to start or stop a few times; a car that was already charging stayed "Off". Now a charger or plug is on as soon as it draws power, with its power, energy and cost today. A recognised sauna guess is no longer shown next to your own sauna.

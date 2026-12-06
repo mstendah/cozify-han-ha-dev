@@ -28,7 +28,9 @@ MIRROR_HITS = 3             # ... for this many minutes (and mostly so) is the m
 TWIN_MIN_W = 300.0          # two devices both above this ...
 TWIN_TOL = 0.15             # ... within 15 % of each other ...
 TWIN_HITS = 3               # ... for this many minutes measure the same load (a car and its charger)
-RUNNING_W = 30.0            # a metered device counts as running above this
+RUNNING_W = 30.0            # a metered device counts as running above this ...
+RUNNING_SHARE = 0.3         # ... and above this share of its highest power (standby does not count)
+LATE_WINDOW_S = 150.0       # a cloud sensor may report a change this long after the meter saw it
 SHOWN_MIN_W = 100.0         # a measured device is shown once it has drawn this much ...
 SHOWN_MIN_WH = 20.0         # ... or used this much energy today
 MAX_GAP_S = 120.0           # longer gaps between readings are not counted as energy
@@ -242,14 +244,29 @@ class Meters:
                 return m.name
         return None
 
-    def match(self, ts: float, total_w: float) -> str | None:
+    def mark(self, entity_id: str, ts: float) -> None:
+        """The device stopped reporting (unavailable): its power is unknown from now on."""
+        m = self.meters.get(entity_id)
+        if m is not None:
+            m.changes.append((ts, 0.0))
+
+    def charger_busy(self, ts: float, window: float = LATE_WINDOW_S) -> bool:
+        """A charger changed its power, or stopped reporting, close to ts: steps then are its own."""
+        return any(m.role == "charger" and any(abs(ts - t) <= window for t, _ in list(m.changes))
+                   for m in self.meters.values())
+
+    def running(self, m: Meter) -> bool:
+        """Drawing real power, not only standby (a TV cabinet idling at 50 W is off)."""
+        return m.watts >= max(RUNNING_W, RUNNING_SHARE * m.peak)
+
+    def match(self, ts: float, total_w: float, window: float = MATCH_WINDOW_S) -> str | None:
         """Name of a device whose own power rose by about this much when the cycle started."""
         best, best_err = None, None
         for m in self.meters.values():
             if m.mirror:
                 continue
             for t, d in list(m.changes):
-                if abs(t - ts) > MATCH_WINDOW_S or d <= 0:
+                if abs(t - ts) > window or d <= 0:
                     continue
                 err = abs(d - total_w)
                 if err <= max(MIN_CHANGE_W, 0.2 * total_w) and (best_err is None or err < best_err):

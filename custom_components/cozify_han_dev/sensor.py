@@ -712,7 +712,7 @@ class NilmActiveSensor(_NilmBase):
         self._attr_native_unit_of_measurement = "appliances"
 
     def _est(self):
-        return self._rt.engine.active_estimates()
+        return self._rt.active_estimates()
 
     @property
     def native_value(self):
