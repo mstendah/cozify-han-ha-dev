@@ -4,6 +4,23 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.21.0 – 2026-12-06
+
+Tell about an appliance in your own words. A new page, *Configure → Tell about an appliance*, has a name and one free text: what it is, how and when it is used, brand and model. Nothing technical is asked and everything is optional. What the integration understands makes the first guess better and puts it under your name; the rest is kept as written.
+
+**Do I need to do anything?** No. Try it with the appliances the learning gets wrong.
+
+<details>
+<summary>Technical details</summary>
+
+- Options step `describe` (option `described`: a list of name and text). The same name again changes a description; an empty text removes it.
+- `nilm/library/words.json` (data): words for kinds of appliances, the time of day and durations in Swedish, Finnish and English. `describe.py` reads the kind (the longest matching word; the name before the text), night or day, durations ("an hour", "1-2 h", "40 min") and a known model from the text.
+- A description that names a kind becomes a starting signature `desc:<name>` under the user's name, built from that kind's starter signature (or the known model), with the time of day and a duration range from the text. The generic starter of that kind is no longer guessed. A description that is not understood changes nothing.
+- `export_cycles` returns `described` (the text as written and what was made of it), so the word list and the model catalogue can grow from real descriptions.
+- 3 new tests (149 in all).
+
+</details>
+
 ## 1.20.1 – 2026-12-06
 
 A setup guide you can see. A HAN that was added before the guide existed (or was upgraded from an earlier version) now says so: a message under Settings → Repairs and a button at the top of the dashboard, both gone once the guide has been run. The guide ends with a page about what else the integration can do and where to find it. Also: an appliance with its own meter is no longer named when the meter saw nothing (a toaster on the coffee machine's phase was named after the coffee machine while the plug in front of the coffee machine showed 0 W).

@@ -214,7 +214,7 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         """Choose what to change: the integration itself, or price and tariffs."""
-        return self.async_show_menu(step_id="init", menu_options=["guide", "house", "household", "general", "pricing"])
+        return self.async_show_menu(step_id="init", menu_options=["guide", "describe", "house", "household", "general", "pricing"])
 
     async def async_step_house(self, user_input=None):
         """What this place is called, and which rooms its meter measures."""
@@ -233,6 +233,26 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
             vol.Optional(AREAS, default=suggest_areas(self.hass, entry)):
                 selector.AreaSelector(selector.AreaSelectorConfig(multiple=True)),
             vol.Optional("test_device", default=bool(entry.options.get("test_device"))): selector.BooleanSelector(),
+        }))
+
+    async def async_step_describe(self, user_input=None):
+        """Tell about an appliance in your own words: what it is, how and when it is used, brand and model."""
+        from .describe import DESCRIBED
+
+        saved = [dict(d) for d in self.config_entry.options.get(DESCRIBED) or []]
+        if user_input is not None:
+            name = (user_input.get("appliance_name") or "").strip()
+            text = (user_input.get("appliance_text") or "").strip()
+            if name:
+                saved = [d for d in saved if (d.get("name") or "").strip().lower() != name.lower()]
+                if text:                    # an empty description removes the appliance
+                    saved.append({"name": name, "text": text})
+            return self._save({DESCRIBED: saved})
+        listed = "\n".join(f"- **{d['name']}**: {d['text']}" for d in saved) or "–"
+        return self.async_show_form(step_id="describe", description_placeholders={"list": listed},
+                                    data_schema=vol.Schema({
+            vol.Optional("appliance_name"): self._text(),
+            vol.Optional("appliance_text"): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
         }))
 
     async def async_step_guide(self, user_input=None):

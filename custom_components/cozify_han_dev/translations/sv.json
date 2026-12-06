@@ -43,7 +43,7 @@
       },
       "more": {
         "title": "Mer du kan göra",
-        "description": "HAN är klar. Resten är frivilligt och finns under Inställningar → Enheter och tjänster → Cozify HAN → Konfigurera:\n\n- **Pris och tariffer**: din marginal, skatt, månadsavgifter och överföringstariff (fast, dag/natt eller säsong) ger priset du verkligen betalar, kostnaden i dag och den här månaden, och en sensor för billiga timmar att använda i automationer.\n- **Hus och rum**: med flera HAN (hemma, stugan), vilka rum var och en mäter. En HAN på testbänken kan markeras som testenhet.\n- **Hushållet**: uppvärmning, stora apparater och deras märke och modell kan ändras när som helst.\n- **Integrationen**: liveström eller avläsning, uppdateringsintervall och vilka enheter som hjälper apparatinlärningen.\n\n**Färdig dashboard**: lägg till den under Inställningar → Dashboards → Lägg till dashboard → Cozify HAN. Där namnger du det som inlärningen frågar om, byter namn på eller slår ihop apparater, och slår på det avancerade läget med teknik- och diagnostiksidor i dashboardens egna inställningar.\n\nFör den nyfikne: tjänsterna *Learn from history* (läser de inspelade dagarna direkt) och *Export appliance events* (för att träna en modell utanför Home Assistant) finns under Utvecklarverktyg → Åtgärder."
+        "description": "HAN är klar. Resten är frivilligt och finns under Inställningar → Enheter och tjänster → Cozify HAN → Konfigurera:\n\n- **Berätta om en apparat**: beskriv med egna ord vad en apparat är, hur och när den används och dess märke och modell. Inlärningen gissar den då under ditt namn från första gången.\n- **Pris och tariffer**: din marginal, skatt, månadsavgifter och överföringstariff (fast, dag/natt eller säsong) ger priset du verkligen betalar, kostnaden i dag och den här månaden, och en sensor för billiga timmar att använda i automationer.\n- **Hus och rum**: med flera HAN (hemma, stugan), vilka rum var och en mäter. En HAN på testbänken kan markeras som testenhet.\n- **Hushållet**: uppvärmning, stora apparater och deras märke och modell kan ändras när som helst.\n- **Integrationen**: liveström eller avläsning, uppdateringsintervall och vilka enheter som hjälper apparatinlärningen.\n\n**Färdig dashboard**: lägg till den under Inställningar → Dashboards → Lägg till dashboard → Cozify HAN. Där namnger du det som inlärningen frågar om, byter namn på eller slår ihop apparater, och slår på det avancerade läget med teknik- och diagnostiksidor i dashboardens egna inställningar.\n\nFör den nyfikne: tjänsterna *Learn from history* (läser de inspelade dagarna direkt) och *Export appliance events* (för att träna en modell utanför Home Assistant) finns under Utvecklarverktyg → Åtgärder."
       }
     },
     "error": {
@@ -63,7 +63,8 @@
           "pricing": "Pris och tariffer: marginal, överföring, skatt, avgifter",
           "house": "Hus och rum: namn, vilka rum den här mätaren mäter",
           "household": "Hushållet: uppvärmning och de stora apparater du har",
-          "guide": "Kom igång-guide: börja här"
+          "guide": "Kom igång-guide: börja här",
+          "describe": "Berätta om en apparat: vad, hur, när, märke"
         }
       },
       "general": {
@@ -178,13 +179,21 @@
       },
       "more": {
         "title": "Mer du kan göra",
-        "description": "HAN är klar. Resten är frivilligt och finns under Inställningar → Enheter och tjänster → Cozify HAN → Konfigurera:\n\n- **Pris och tariffer**: din marginal, skatt, månadsavgifter och överföringstariff (fast, dag/natt eller säsong) ger priset du verkligen betalar, kostnaden i dag och den här månaden, och en sensor för billiga timmar att använda i automationer.\n- **Hus och rum**: med flera HAN (hemma, stugan), vilka rum var och en mäter. En HAN på testbänken kan markeras som testenhet.\n- **Hushållet**: uppvärmning, stora apparater och deras märke och modell kan ändras när som helst.\n- **Integrationen**: liveström eller avläsning, uppdateringsintervall och vilka enheter som hjälper apparatinlärningen.\n\n**Färdig dashboard**: lägg till den under Inställningar → Dashboards → Lägg till dashboard → Cozify HAN. Där namnger du det som inlärningen frågar om, byter namn på eller slår ihop apparater, och slår på det avancerade läget med teknik- och diagnostiksidor i dashboardens egna inställningar.\n\nFör den nyfikne: tjänsterna *Learn from history* (läser de inspelade dagarna direkt) och *Export appliance events* (för att träna en modell utanför Home Assistant) finns under Utvecklarverktyg → Åtgärder."
+        "description": "HAN är klar. Resten är frivilligt och finns under Inställningar → Enheter och tjänster → Cozify HAN → Konfigurera:\n\n- **Berätta om en apparat**: beskriv med egna ord vad en apparat är, hur och när den används och dess märke och modell. Inlärningen gissar den då under ditt namn från första gången.\n- **Pris och tariffer**: din marginal, skatt, månadsavgifter och överföringstariff (fast, dag/natt eller säsong) ger priset du verkligen betalar, kostnaden i dag och den här månaden, och en sensor för billiga timmar att använda i automationer.\n- **Hus och rum**: med flera HAN (hemma, stugan), vilka rum var och en mäter. En HAN på testbänken kan markeras som testenhet.\n- **Hushållet**: uppvärmning, stora apparater och deras märke och modell kan ändras när som helst.\n- **Integrationen**: liveström eller avläsning, uppdateringsintervall och vilka enheter som hjälper apparatinlärningen.\n\n**Färdig dashboard**: lägg till den under Inställningar → Dashboards → Lägg till dashboard → Cozify HAN. Där namnger du det som inlärningen frågar om, byter namn på eller slår ihop apparater, och slår på det avancerade läget med teknik- och diagnostiksidor i dashboardens egna inställningar.\n\nFör den nyfikne: tjänsterna *Learn from history* (läser de inspelade dagarna direkt) och *Export appliance events* (för att träna en modell utanför Home Assistant) finns under Utvecklarverktyg → Åtgärder."
       },
       "guide": {
         "title": "Kom igång-guide",
         "description": "Några frivilliga frågor om ditt hem, och en sista sida om vad integrationen mer kan göra. Med apparatinlärning på känner integrationen igen vad som drar el utifrån mätarens avläsningar, helt inne i Home Assistant.",
         "data": {
           "appliance_learning": "Lär in vilka apparater som drar el (lokalt, experimentellt)"
+        }
+      },
+      "describe": {
+        "title": "Berätta om en apparat",
+        "description": "Skriv fritt, med egna ord: vad det är, hur och när den används, och märke och modell om du vet. Allt är frivilligt och inget tekniskt behövs. Exempel: \"Torktumlare, en Bosch. Går oftast en timme på eftermiddagen efter tvätten.\" Integrationen använder det den förstår för att gissa bättre, under det namn du ger, och sparar resten som det står.\n\nVill du ändra en beskrivning skriver du samma namn igen. Vill du ta bort en skriver du namnet och lämnar beskrivningen tom.\n\nRedan beskrivna:\n{list}",
+        "data": {
+          "appliance_name": "Namn",
+          "appliance_text": "Beskrivning"
         }
       }
     },

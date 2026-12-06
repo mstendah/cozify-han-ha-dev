@@ -24,7 +24,7 @@ from .const import DOMAIN
 from .nilm import Library, Model, NilmEngine, Store
 from .nilm.categories import guess_category
 from .nilm.engine import BIG_W
-from . import household
+from . import describe, household
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
 from .nilm import series as series_mod
 from .nilm.meters import LATE_WINDOW_S, Meters, TrendTracker, cycle_bucket
@@ -176,6 +176,7 @@ class NilmRuntime:
         self.engine.judge = self._judge
         self.engine.library.skip = household.absent_seeds(entry.options)
         self.engine.library.add_models(entry.options.get(household.MODELS))     # models the household named
+        describe.apply(self.engine.library, entry.options.get(describe.DESCRIBED))  # what the user described
         self.engine.local_hour = lambda ts: dt_util.as_local(dt_util.utc_from_timestamp(ts)).hour
         self.engine.hint_name = lambda e: self._names.get(e, e)
         self.engine.trusted_hints = set(entry.options.get("appliance_context_entities") or [])
@@ -1756,6 +1757,7 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
             cur.store.export_cycles, since, call.data["offset"], call.data["limit"])
         return {"total": total, "offset": call.data["offset"], "columns": list(cur.store.EXPORT_COLS),
                 "rows": rows, "household": household.summary(cur.entry.options),
+                "described": describe.summary(cur.entry.options.get(describe.DESCRIBED)),
                 "run_columns": ["name", "start", "end", "pulses", "on_seconds", "wh"],
                 "runs": await hass.async_add_executor_job(cur.usage_runs, since),
                 "measured": sorted(cur.metered_appliances())}

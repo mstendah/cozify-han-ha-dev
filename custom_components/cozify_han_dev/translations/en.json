@@ -43,7 +43,7 @@
       },
       "more": {
         "title": "More you can do",
-        "description": "The HAN is ready. The rest is optional and found under Settings → Devices & services → Cozify HAN → Configure:\n\n- **Price and tariffs**: your margin, tax, monthly fees and transfer tariff (flat, day/night or seasonal) give the price you really pay, the cost of today and this month, and a sensor for cheap hours to use in automations.\n- **House and rooms**: with several HANs (home, summer cottage), which rooms each one measures. A HAN on the test bench can be marked as a test device.\n- **Household**: heating, big appliances and their brand and model can be changed at any time.\n- **Integration**: live stream or polling, update interval, and which devices help the appliance learning.\n\n**Ready-made dashboard**: add it under Settings → Dashboards → Add dashboard → Cozify HAN. There you name what the learning asks about, rename or merge appliances, and switch on the advanced layout with the technical and diagnostics pages from the dashboard's own settings.\n\nFor the curious: the services *Learn from history* (reads the recorded days at once) and *Export appliance events* (for training a model outside Home Assistant) are under Developer tools → Actions."
+        "description": "The HAN is ready. The rest is optional and found under Settings → Devices & services → Cozify HAN → Configure:\n\n- **Tell about an appliance**: describe in your own words what an appliance is, how and when it is used and its brand and model. The learning then guesses it under your name from the first time.\n- **Price and tariffs**: your margin, tax, monthly fees and transfer tariff (flat, day/night or seasonal) give the price you really pay, the cost of today and this month, and a sensor for cheap hours to use in automations.\n- **House and rooms**: with several HANs (home, summer cottage), which rooms each one measures. A HAN on the test bench can be marked as a test device.\n- **Household**: heating, big appliances and their brand and model can be changed at any time.\n- **Integration**: live stream or polling, update interval, and which devices help the appliance learning.\n\n**Ready-made dashboard**: add it under Settings → Dashboards → Add dashboard → Cozify HAN. There you name what the learning asks about, rename or merge appliances, and switch on the advanced layout with the technical and diagnostics pages from the dashboard's own settings.\n\nFor the curious: the services *Learn from history* (reads the recorded days at once) and *Export appliance events* (for training a model outside Home Assistant) are under Developer tools → Actions."
       }
     },
     "error": {
@@ -63,7 +63,8 @@
           "pricing": "Price and tariffs: margin, transfer, tax, fees",
           "house": "House and rooms: name, which rooms this meter measures",
           "household": "Household: heating and the big appliances you have",
-          "guide": "Setup guide: start here"
+          "guide": "Setup guide: start here",
+          "describe": "Tell about an appliance: what, how, when, brand"
         }
       },
       "general": {
@@ -178,13 +179,21 @@
       },
       "more": {
         "title": "More you can do",
-        "description": "The HAN is ready. The rest is optional and found under Settings → Devices & services → Cozify HAN → Configure:\n\n- **Price and tariffs**: your margin, tax, monthly fees and transfer tariff (flat, day/night or seasonal) give the price you really pay, the cost of today and this month, and a sensor for cheap hours to use in automations.\n- **House and rooms**: with several HANs (home, summer cottage), which rooms each one measures. A HAN on the test bench can be marked as a test device.\n- **Household**: heating, big appliances and their brand and model can be changed at any time.\n- **Integration**: live stream or polling, update interval, and which devices help the appliance learning.\n\n**Ready-made dashboard**: add it under Settings → Dashboards → Add dashboard → Cozify HAN. There you name what the learning asks about, rename or merge appliances, and switch on the advanced layout with the technical and diagnostics pages from the dashboard's own settings.\n\nFor the curious: the services *Learn from history* (reads the recorded days at once) and *Export appliance events* (for training a model outside Home Assistant) are under Developer tools → Actions."
+        "description": "The HAN is ready. The rest is optional and found under Settings → Devices & services → Cozify HAN → Configure:\n\n- **Tell about an appliance**: describe in your own words what an appliance is, how and when it is used and its brand and model. The learning then guesses it under your name from the first time.\n- **Price and tariffs**: your margin, tax, monthly fees and transfer tariff (flat, day/night or seasonal) give the price you really pay, the cost of today and this month, and a sensor for cheap hours to use in automations.\n- **House and rooms**: with several HANs (home, summer cottage), which rooms each one measures. A HAN on the test bench can be marked as a test device.\n- **Household**: heating, big appliances and their brand and model can be changed at any time.\n- **Integration**: live stream or polling, update interval, and which devices help the appliance learning.\n\n**Ready-made dashboard**: add it under Settings → Dashboards → Add dashboard → Cozify HAN. There you name what the learning asks about, rename or merge appliances, and switch on the advanced layout with the technical and diagnostics pages from the dashboard's own settings.\n\nFor the curious: the services *Learn from history* (reads the recorded days at once) and *Export appliance events* (for training a model outside Home Assistant) are under Developer tools → Actions."
       },
       "guide": {
         "title": "Setup guide",
         "description": "A few optional questions about your home, and a last page about what else the integration can do. With appliance learning on, the integration recognises what uses electricity from the meter readings, entirely inside Home Assistant.",
         "data": {
           "appliance_learning": "Learn which appliances use the electricity (local, experimental)"
+        }
+      },
+      "describe": {
+        "title": "Tell about an appliance",
+        "description": "Write freely, in your own words: what it is, how and when it is used, and the brand and model if you know them. Everything is optional and nothing technical is needed. Example: \"Tumble dryer, a Bosch. Usually an hour in the afternoon after the laundry.\" The integration uses what it understands to guess better, under the name you give, and keeps the rest as written.\n\nTo change a description, write the same name again. To remove one, write its name and leave the description empty.\n\nAlready described:\n{list}",
+        "data": {
+          "appliance_name": "Name",
+          "appliance_text": "Description"
         }
       }
     },
