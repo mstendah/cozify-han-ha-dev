@@ -31,6 +31,7 @@ TWIN_HITS = 3               # ... for this many minutes measure the same load (a
 RUNNING_W = 30.0            # a metered device counts as running above this ...
 RUNNING_SHARE = 0.3         # ... and above this share of its highest power (standby does not count)
 LATE_WINDOW_S = 150.0       # a cloud sensor may report a change this long after the meter saw it
+BASE_MINUTES = 10           # the always-on level is the lowest average over this many minutes
 SHOWN_MIN_W = 100.0         # a measured device is shown once it has drawn this much ...
 SHOWN_MIN_WH = 20.0         # ... or used this much energy today
 MAX_GAP_S = 120.0           # longer gaps between readings are not counted as energy
@@ -83,6 +84,8 @@ class Meters:
         self._prev_han: list[float] | None = None
         self._prev_dev: dict[str, float] = {}
         self._last_ts: float | None = None
+        self._quiet: deque = deque(maxlen=BASE_MINUTES)   # the house without measured devices, per minute
+        self.base_w: float | None = None                  # lowest ten-minute level today: what is always on
         self.price_at: Callable[[float], float | None] | None = None   # c/kWh at a time
 
     # --- inputs -------------------------------------------------------------
@@ -133,6 +136,11 @@ class Meters:
         dev = {k: v / n for k, v in self._acc_dev.items()}
         self._check_mirrors(han, dev)
         self._check_twins(dev)
+        shown = sum(dev.get(m.entity_id, 0.0) for m in self.shown())
+        self._quiet.append(max(0.0, sum(han) - shown))
+        if len(self._quiet) == BASE_MINUTES:
+            level = sum(self._quiet) / BASE_MINUTES
+            self.base_w = level if self.base_w is None else min(self.base_w, level)
         if self._prev_han is not None:
             dhan = [han[i] - self._prev_han[i] for i in range(3)]
             moved = {eid: value - self._prev_dev[eid] for eid, value in dev.items()
@@ -218,7 +226,7 @@ class Meters:
         """
         out: list[Meter] = []
         for m in sorted(self.meters.values(), key=self._rank):
-            if m.mirror or m.entity_id in unreliable:
+            if m.mirror:
                 continue
             if m.peak < SHOWN_MIN_W and m.wh < SHOWN_MIN_WH:
                 continue
@@ -234,6 +242,7 @@ class Meters:
         return self.group_of(m.entity_id) == m.entity_id
 
     def reset_energy(self) -> None:
+        self.base_w = None
         for m in self.meters.values():
             m.wh, m.cost = 0.0, 0.0
 

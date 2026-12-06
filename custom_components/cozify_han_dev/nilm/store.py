@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS assoc (
 CREATE TABLE IF NOT EXISTS daily (
   day TEXT, entity TEXT, wh REAL, cost REAL, PRIMARY KEY (day, entity)
 );
+CREATE TABLE IF NOT EXISTS usage (
+  day TEXT, name TEXT, kwh REAL, cost REAL, PRIMARY KEY (day, name)
+);
+CREATE TABLE IF NOT EXISTS rejected (name TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS meters (
   entity TEXT PRIMARY KEY, sxx REAL, sxy1 REAL, sxy2 REAL, sxy3 REAL, n INTEGER
 );
@@ -172,6 +176,77 @@ class Store:
     def load_daily(self, day: str) -> dict[str, tuple[float, float]]:
         return {r["entity"]: (r["wh"], r["cost"])
                 for r in self.db.execute("SELECT entity, wh, cost FROM daily WHERE day=?", (day,))}
+
+    # --- correcting names -----------------------------------------------
+    @_locked
+    def rename_label(self, old: str, new: str) -> int:
+        """Rename an appliance; renaming to an existing name merges the two."""
+        n = self.db.execute("UPDATE cycles SET label=? WHERE label=?", (new, old)).rowcount
+        self.db.execute("UPDATE usage SET name=? WHERE name=? AND NOT EXISTS"
+                        " (SELECT 1 FROM usage u WHERE u.day=usage.day AND u.name=?)", (new, old, new))
+        self.db.execute("DELETE FROM usage WHERE name=?", (old,))
+        self.db.commit()
+        return n
+
+    @_locked
+    def translate_labels(self, names: dict[str, str]) -> None:
+        """Automatic names follow the language of Home Assistant."""
+        for old, new in names.items():
+            self.db.execute("UPDATE cycles SET label=? WHERE label=? AND label_src LIKE 'auto:%'", (new, old))
+        self.db.commit()
+
+    @_locked
+    def forget_label(self, name: str) -> int:
+        """Remove an appliance: its events become unknown again and the name is not guessed any more."""
+        n = self.db.execute("UPDATE cycles SET label=NULL, label_src=NULL, sig_id=NULL, score=NULL, status='new'"
+                            " WHERE label=? AND status IN ('auto','labelled')", (name,)).rowcount
+        self.db.execute("INSERT OR IGNORE INTO rejected VALUES (?)", (name,))
+        self.db.execute("DELETE FROM usage WHERE name=?", (name,))
+        self.db.commit()
+        return n
+
+    @_locked
+    def rejected(self) -> set[str]:
+        return {r["name"] for r in self.db.execute("SELECT name FROM rejected")}
+
+    @_locked
+    def allow(self, name: str) -> None:
+        self.db.execute("DELETE FROM rejected WHERE name=?", (name,))
+        self.db.commit()
+
+    @_locked
+    def confirm_label(self, name: str, limit: int = 5) -> list[int]:
+        """A guess the user confirms: its best cycles count as named by the user."""
+        ids = [r["id"] for r in self.db.execute(
+            "SELECT id FROM cycles WHERE label=? AND status='auto' AND end IS NOT NULL"
+            " ORDER BY score DESC, id DESC LIMIT ?", (name, limit))]
+        for cid in ids:
+            self.db.execute("UPDATE cycles SET label_src='user', status='labelled' WHERE id=?", (cid,))
+        self.db.commit()
+        return ids
+
+    @_locked
+    def cycle_spans(self, since: float) -> list[tuple[str, float, float, float]]:
+        """(label, start, end, rough Wh) of the named cycles since a time, oldest first."""
+        return [(r["label"], r["start"], r["end"],
+                 (abs(r["dp1"]) + abs(r["dp2"]) + abs(r["dp3"])) * (r["end"] - r["start"]) / 3600.0)
+                for r in self.db.execute(
+                    "SELECT label, dp1, dp2, dp3, start, end FROM cycles WHERE label IS NOT NULL"
+                    " AND status IN ('auto','labelled') AND end IS NOT NULL AND start>=? ORDER BY start", (since,))]
+
+    # --- consumption per day (week and month views) ---------------------------
+    @_locked
+    def save_usage(self, day: str, rows: list[tuple[str, float, float | None]]) -> None:
+        self.db.execute("DELETE FROM usage WHERE day=?", (day,))
+        self.db.executemany("INSERT INTO usage VALUES (?,?,?,?)", [(day, n, k, c) for n, k, c in rows])
+        self.db.execute("DELETE FROM usage WHERE day < date(?, '-400 days')", (day,))
+        self.db.commit()
+
+    @_locked
+    def usage_since(self, day: str) -> dict[str, tuple[float, float]]:
+        """name -> (kWh, cost) summed from a day (YYYY-MM-DD) on."""
+        return {r["name"]: (r["kwh"] or 0.0, r["cost"] or 0.0) for r in self.db.execute(
+            "SELECT name, SUM(kwh) AS kwh, SUM(cost) AS cost FROM usage WHERE day>=? GROUP BY name", (day,))}
 
     # --- personal signatures -------------------------------------------
     @_locked

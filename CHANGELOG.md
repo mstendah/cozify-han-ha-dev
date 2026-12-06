@@ -4,6 +4,45 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.15.0 – 2026-12-06
+
+A large step towards consumption that explains itself. Each Cozify HAN is now a house with a name and its own rooms, the dashboard shows what is always on, the last week and month per appliance, and you can rename, merge, confirm or remove appliances. Heat pumps and other devices that measure their own power are shown, wash and dish programs count as one run, and the names of recognised appliances follow the language of Home Assistant.
+
+**Do I need to do anything?** Open **Configure → House and rooms** once: give the place a name and tick the rooms its meter measures. With one HAN everything works without it. The week and month views fill up from today on.
+
+### Houses
+
+- **House and rooms** (Configure): the name of the place and the rooms measured by this meter. Rooms named after the house ("Cottage, kitchen") are ticked by default. A room belongs to one meter; devices in other houses' rooms are not followed. This replaces *Areas NOT on this meter*; saved exclusions are kept until you save the new step.
+- The name can be given when a HAN is added.
+- With several HANs the dashboard has one tab per house; the house's other views open from buttons on it.
+- With several HANs, a repair issue lists rooms that have devices but belong to no meter. Diagnostics shows how many devices the meter never reacts to.
+
+### Finding and showing consumption
+
+- **Rhythm**: an on-step that has lasted longer than the appliance ever runs is no longer shown as that appliance, and an appliance that ran within the last 30 minutes is believed sooner when it starts again.
+- **Programs**: the steps of a wash or dish program less than 20 minutes apart are one run (`runs_today`, `last_run_start`, `last_run_end`, `last_run_kwh`), and the appliance stays on between its steps.
+- **Always on**: the lowest ten-minute level of the house today, without measured devices, is shown as its own part of the chart instead of "Not identified" (new sensor `Always On Power`).
+- **Measured devices**: heat pumps and plugs with their own power sensor are shown even when the meter rarely "answers" their changes (that test is now only used for hints).
+- **Fits the meter**: appliances known from their cycles are estimates; when they add up to more than the meter has left after the measured devices, they are scaled down.
+- **Week and month**: a table with kWh for the last 7 days and this month per appliance, with the month's cost (attributes `week` and `month` of `Consumption Today`).
+- **Guesses are marked**: a recognised appliance has a "?" after its name until you confirm it.
+- **Change or remove an appliance**: pick it, then rename (the name of another appliance merges the two), confirm or remove. A removed name is not guessed again.
+
+### Language
+
+- The dashboard follows the language of the user profile (or the dashboard's `language` option). The names of recognised appliances come in Swedish, Finnish or English after the language of Home Assistant itself (Settings → System → General); earlier they were always Swedish. Entity names stay English.
+
+<details>
+<summary>Technical details</summary>
+
+- Options: `appliance_areas` (list of area ids); `appliance_exclude_areas` is still honoured and removed when *House and rooms* is saved. Config flow: optional `name` in the user and discovery steps.
+- New entities (with appliance learning): sensor `Always On Power`; select `Appliance To Change`; text `New Appliance Name`; buttons `Rename Appliance`, `Confirm Appliance`, `Remove Appliance`.
+- Learning database: tables `usage` (per day and appliance, kept 400 days) and `rejected` (removed names).
+- Not in this version: the status chips' link to Diagnostics does not work on a dashboard with several houses, and the built-in-cards layout (without button-card) does not have the week table or the change section.
+- 7 new tests (119 in all).
+
+</details>
+
 ## 1.14.0 – 2026-12-06
 
 Appliances are now told apart by the shape of their start, not only by power and phases, and naming an unknown event takes one tap. A sauna and an EV charger can draw the same power on the same phases, but the sauna starts at once and is purely resistive, while a charger ramps up and is spread evenly over the phases. The question card now reads as a sentence ("Today 18:02 something started that drew 4.5 kW for 12 min"), says how often it has happened, and offers up to three names as buttons.

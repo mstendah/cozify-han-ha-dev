@@ -104,13 +104,24 @@ def shape(sig: Signature, cyc: Cycle) -> float:
 class Library:
     def __init__(self, sigs: list[Signature] | None = None):
         self.sigs: list[Signature] = sigs or []
+        self.other_names: dict[str, str] = {}
 
     @classmethod
-    def load_seed(cls) -> "Library":
+    def load_seed(cls, language: str | None = None) -> "Library":
+        """The starter library, with the appliance names in the given language (sv, fi, en)."""
         data = json.loads((LIB_DIR / "seed.json").read_text(encoding="utf-8"))
         fields = set(Signature.__dataclass_fields__)
-        # "src" and other documentation keys are not part of a signature
-        return cls([Signature(**{k: v for k, v in s.items() if k in fields}) for s in data["signatures"]])
+        lib = cls()
+        lib.other_names = {}        # a name in another language -> the name in this one
+        for s in data["signatures"]:
+            names = s.get("names") or {}
+            name = names.get((language or "sv")[:2]) or names.get("en") or s["name"]
+            for other in names.values():
+                if other != name:
+                    lib.other_names[other] = name
+            # "src" and other documentation keys are not part of a signature
+            lib.sigs.append(Signature(**{**{k: v for k, v in s.items() if k in fields}, "name": name}))
+        return lib
 
     def add(self, sig: Signature) -> None:
         self.sigs = [s for s in self.sigs if s.id != sig.id] + [sig]
