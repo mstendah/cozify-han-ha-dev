@@ -4,6 +4,25 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.13.0 – 2026-12-06
+
+Appliances are now found without you naming them, and a new panel shows where today's electricity went. A device that measures its own power, such as an EV charger or a smart plug, becomes an appliance by itself as soon as the meter is seen to follow it: it is on while it draws power and shows its power, energy and cost today. Until now such a device was only subtracted from the readings, so charging the car showed nothing. Appliances the integration has recognised at least five times in 30 days get a card as well. Under the cards, *Where the electricity went today* splits today's consumption into the appliances and the part that is not identified yet.
+
+**Do I need to do anything?** No. Names recognised automatically are guesses from typical appliances and can be wrong; your own names always win.
+
+<details>
+<summary>Technical details</summary>
+
+- New sensor `Consumption Today` (kWh): total from the import counter, attributes `known_kwh`, `unknown_kwh` and `appliances` (name, kWh, cost). The dashboard shows it as a sankey chart when the `sankey-chart` card is installed, otherwise as glowing bars.
+- Appliance entities have the new attributes `source` (`named`, `measured` or `recognised`) and `power_w` (measured devices).
+- A measured device that matches an appliance you named (same number of phases, power within 25 %) uses your name instead of getting a second card.
+- Energy of measured devices is added up from their own readings and kept over a restart (table `daily` in the learning database).
+- Two devices that report the same load (a car and its charger, within 15 % for three minutes) are counted and subtracted once.
+- The learned phase shares of a measured device are scaled to add up to 100 %, so a slow sensor no longer leaves part of the load in the readings.
+- 2 new tests (105 in all).
+
+</details>
+
 ## 1.12.2 – 2026-12-06
 
 The chart *Price and power, today* no longer draws the power as a flat line to the end of the day. It stops at the present moment; only the price continues, because the price of the coming hours is known.

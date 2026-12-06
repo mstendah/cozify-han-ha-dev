@@ -25,6 +25,11 @@ CHANGING_WINDOW_S = 60.0    # cycles starting this close to a subtracted device'
 MIRROR_MIN_W = 150.0        # a sensor matching the meter itself above this ...
 MIRROR_TOL = (25.0, 0.03)   # ... within max(25 W, 3 %) ...
 MIRROR_HITS = 3             # ... for this many minutes (and mostly so) is the meter itself
+TWIN_MIN_W = 300.0          # two devices both above this ...
+TWIN_TOL = 0.15             # ... within 15 % of each other ...
+TWIN_HITS = 3               # ... for this many minutes measure the same load (a car and its charger)
+RUNNING_W = 30.0            # a metered device counts as running above this
+MAX_GAP_S = 120.0           # longer gaps between readings are not counted as energy
 
 
 @dataclass
@@ -41,6 +46,11 @@ class Meter:
     # Subtracting it would subtract the house from itself.
     mirror_hits: int = 0
     mirror_misses: int = 0
+    # Another device that measures the same load: entity id -> minutes seen equal.
+    twins: dict = field(default_factory=dict)
+    peak: float = 0.0           # highest power seen (to recognise an appliance the user named)
+    wh: float = 0.0             # energy today
+    cost: float = 0.0           # cost today (main currency unit)
 
     @property
     def mirror(self) -> bool:
@@ -50,7 +60,11 @@ class Meter:
         if self.mirror or self.n < SHARE_MIN_OBS or self.sxx <= 0:
             return None
         s = [min(1.0, max(0.0, v / self.sxx)) for v in self.sxy]
-        return s if 0.6 <= sum(s) <= 1.4 else None
+        total = sum(s)
+        if not 0.6 <= total <= 1.4:
+            return None
+        # All of the device's power passes this meter; a slow sensor only blurs the estimate.
+        return [v / total for v in s]
 
 
 class Meters:
@@ -63,6 +77,8 @@ class Meters:
         self._acc_n = 0
         self._prev_han: list[float] | None = None
         self._prev_dev: dict[str, float] = {}
+        self._last_ts: float | None = None
+        self.price_at: Callable[[float], float | None] | None = None   # c/kWh at a time
 
     # --- inputs -------------------------------------------------------------
     def add(self, entity_id: str, name: str, sxx=0.0, sxy=None, n=0) -> Meter:
@@ -81,9 +97,19 @@ class Meters:
         if abs(delta) >= MIN_CHANGE_W:
             m.changes.append((ts, delta))
         m.watts = watts
+        m.peak = max(m.peak, watts)
 
     def han_sample(self, ts: float, p: list[float]) -> None:
         """Feed every HAN reading; learns phase shares from minute averages."""
+        if self._last_ts is not None and 0 < ts - self._last_ts <= MAX_GAP_S:
+            hours = (ts - self._last_ts) / 3600.0
+            price = self.price_at(ts) if self.price_at else None
+            for m in self.meters.values():
+                if m.watts > 0:
+                    m.wh += m.watts * hours
+                    if price is not None:
+                        m.cost += m.watts * hours / 1000.0 * price / 100.0
+        self._last_ts = ts
         minute = int(ts // 60)
         if self._minute is not None and minute != self._minute and self._acc_n:
             self._close_minute()
@@ -101,6 +127,7 @@ class Meters:
         han = [v / n for v in self._acc_han]
         dev = {k: v / n for k, v in self._acc_dev.items()}
         self._check_mirrors(han, dev)
+        self._check_twins(dev)
         if self._prev_han is not None:
             dhan = [han[i] - self._prev_han[i] for i in range(3)]
             for eid, value in dev.items():
@@ -134,19 +161,40 @@ class Meters:
             else:
                 m.mirror_misses += 1
 
+    def _check_twins(self, dev: dict[str, float]) -> None:
+        """A car and its charger both report the same charging: count it once."""
+        big = [(eid, v) for eid, v in dev.items() if v >= TWIN_MIN_W and eid in self.meters]
+        for i, (a, va) in enumerate(big):
+            for b, vb in big[i + 1:]:
+                if abs(va - vb) <= TWIN_TOL * max(va, vb):
+                    self.meters[b].twins[a] = self.meters[b].twins.get(a, 0) + 1
+                    self.meters[a].twins[b] = self.meters[a].twins.get(b, 0) + 1
+
     # --- outputs ------------------------------------------------------------
     def residual(self, p: list[float]) -> list[float]:
         """HAN per phase minus the devices whose phase shares are known."""
         out = list(p)
-        for m in list(self.meters.values()):
-            s = m.shares()
-            if s and m.watts > 0:
+        for m in self.subtracted():
+            if m.watts > 0:
+                s = m.shares()
                 for i in range(3):
                     out[i] -= m.watts * s[i]
         return out
 
     def subtracted(self) -> list[Meter]:
-        return [m for m in self.meters.values() if m.shares()]
+        """Devices with known phase shares, each load once (the first of two twins)."""
+        out: list[Meter] = []
+        for m in self.meters.values():
+            if not m.shares():
+                continue
+            if any(m.twins.get(o.entity_id, 0) >= TWIN_HITS for o in out):
+                continue
+            out.append(m)
+        return out
+
+    def reset_energy(self) -> None:
+        for m in self.meters.values():
+            m.wh, m.cost = 0.0, 0.0
 
     def changing(self, ts: float, window: float = CHANGING_WINDOW_S) -> str | None:
         """Name of a subtracted device that changed power close to ts (its sensor may lag)."""
