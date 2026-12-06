@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.17.0 – 2026-12-06
+
+The appliance events the learning has stored can now be read out through a service, `cozify_han_dev.export_cycles`. It is meant for training and checking a model on another computer, without copying the database file from Home Assistant by hand.
+
+**Do I need to do anything?** No. Nothing changes unless you call the service, and it only reads.
+
+<details>
+<summary>Technical details</summary>
+
+- New service `export_cycles` (answer only). Fields: `days` (optional, everything stored when left out), `offset` and `limit` (default 500, at most 2000) for reading a long list in parts. The answer has `total`, `offset`, `columns` and `rows`, oldest first.
+- Columns: `id`, `start`, `end`, `dp1`-`dp3`, `dq1`-`dq3`, `rise`, `sig_id`, `score`, `label`, `label_src`, `status`. `label_src` tells how an event got its name; only `user` is confirmed by a person.
+- The answer contains the names you gave your appliances. It goes only to whoever calls the service in your Home Assistant.
+- 1 new test (125 in all).
+
+</details>
+
 ## 1.16.4 – 2026-12-06
 
 The details of an appliance now describe how it is used, because that is what you recognise it by: how often it runs, how regularly, for how long, how much it draws, on how many phases, whether it starts at once or ramps up, whether it is pure heat or has a motor, at what time of day, and its latest starts. The consumption is one line below. *It is right* is shown only for a guess marked with "?", and *Rename* and *Remove* only for appliances that are not measured by a device.

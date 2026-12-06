@@ -107,6 +107,13 @@ SERVICE_HISTORY = vol.Schema({
 })
 
 
+SERVICE_EXPORT = vol.Schema({
+    vol.Optional("days"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3650)),
+    vol.Optional("offset", default=0): vol.All(vol.Coerce(int), vol.Range(min=0)),
+    vol.Optional("limit", default=500): vol.All(vol.Coerce(int), vol.Range(min=1, max=2000)),
+})
+
+
 class NilmRuntime:
     """Owns the engine for one config entry."""
 
@@ -1517,10 +1524,22 @@ async def async_setup_nilm(hass: HomeAssistant, entry) -> NilmRuntime | None:
         return await _runtime().async_learn_from_history(
             call.data["days"], call.data.get("phase_entities"))
 
+    async def _export(call: ServiceCall) -> ServiceResponse:
+        cur = _runtime()
+        days = call.data.get("days")
+        since = _now() - days * 86400 if days else 0.0
+        total, rows = await hass.async_add_executor_job(
+            cur.store.export_cycles, since, call.data["offset"], call.data["limit"])
+        return {"total": total, "offset": call.data["offset"], "columns": list(cur.store.EXPORT_COLS),
+                "rows": rows}
+
     if not hass.services.has_service(DOMAIN, "label_cycle"):
         hass.services.async_register(DOMAIN, "label_cycle", _label, SERVICE_LABEL)
         hass.services.async_register(DOMAIN, "ignore_cycle", _ignore, SERVICE_IGNORE)
     if not hass.services.has_service(DOMAIN, "learn_from_history"):
         hass.services.async_register(DOMAIN, "learn_from_history", _history, SERVICE_HISTORY,
                                      supports_response=SupportsResponse.OPTIONAL)
+    if not hass.services.has_service(DOMAIN, "export_cycles"):
+        hass.services.async_register(DOMAIN, "export_cycles", _export, SERVICE_EXPORT,
+                                     supports_response=SupportsResponse.ONLY)
     return rt
