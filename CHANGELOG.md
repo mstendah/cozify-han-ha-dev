@@ -4,6 +4,24 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.20.0 – 2026-12-06
+
+Knowledge about appliances is now data. What a sauna heater is like, when a dishwasher runs and what a known model draws live in two data files that ship with the integration; the code only has general rules that read them. A new step asks for brand and model, and adding a HAN now asks three short questions about the home.
+
+**Do I need to do anything?** Optional: *Configure → Household* → next → write brand and model of what you know (for example "Harvia Kivi PI70").
+
+<details>
+<summary>Technical details</summary>
+
+- `nilm/library/seed.json` (version 3): new fields `kind` (replaces the table in the code), `elements` and `hours`. `nilm/library/models.json`: known models with facts from the manufacturer's documentation; first entry Harvia Kivi PI70 (6.9 kW, three 2300 W elements). Described in `docs/APPLIANCE_LEARNING.md`, with how a model is added (always checked against the manufacturer's documentation).
+- Brand and model: step `household_models` after the household step (options `household_models`, one text per ticked kind). A typed model found in the catalogue (by brand and model, model or alias) adds a starting signature `model:<id>` with the model's power and an 8 % tolerance. `export_cycles` returns `household.models` and `household.known_models`.
+- Elements: a signature with `elements` (the sauna starter, a known model, and any three-phase sauna, heater or water heater you named) that ended a cycle within 20 minutes takes a pulse on one or two phases whose power per phase is within 15 % of a third of its power. Two phases win over another match; one phase only when nothing else fits. The evidence rules still apply (a cold sauna is not the sauna).
+- Time of day: `hours` is added to the score (dishwasher heating +0.12 at night; oven, hob plate, kettle and microwave -0.15).
+- Setup: adding a HAN (manually or discovered) continues to a step `home` (appliance learning on or off, heating, appliances) and, when appliances are ticked, brand and model. All of it can be left empty: the entry is then created exactly as before. Existing installations are not asked; they get the reminder under Settings → Repairs when appliance learning is on.
+- 1 new test (144 in all).
+
+</details>
+
 ## 1.19.2 – 2026-12-06
 
 Three reminders and one tidy-up. Home Assistant now tells you (under Settings → Repairs) when a house that learns appliances has not answered the household questions, and when a plug seems to sit in front of an appliance you have named. A HAN on the test bench can be marked as a test device so the dashboard does not show it as a house. When a measured device is renamed, its earlier events and days follow the new name.
