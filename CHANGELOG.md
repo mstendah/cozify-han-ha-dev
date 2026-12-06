@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.21.1 – 2026-12-06
+
+Nine more known models, each checked against the manufacturer's documentation: Jura E8, Miele TWE720 WP (heat-pump dryer), Miele G 6995 SCVi XXL, Miele WMH 121 WPS, Miele K 28202 D, Miele FN 28262, and Siemens BF634RGS1 (microwave), HM876GDS6S (oven with microwave) and EX677LYC1E (induction hob). A heat-pump dryer has no 2 kW heater, so the generic dryer guess is switched off for a home that has one.
+
+**Do I need to do anything?** No. If you have one of these, write the model under *Configure → Household* (or *Tell about an appliance*).
+
+<details>
+<summary>Technical details</summary>
+
+- `models.json`: new fields `skip_base` (the generic starter of the kind is wrong for this model and is not guessed) and `confirmed` (`exact`: from the model's own document; `family`: from sister models of the same series). A row without `power_w` holds facts only and adds no signature.
+- Jura E8: 1450 W (exact), measured 1.39-1.49 kW. Miele TWE720 WP: T1 heat pump, total rated load 1.10 kW on sister models (family), `skip_base`. Miele G 6995 SCVi XXL: 2.1 kW on sister models (family). Miele WMH 121 WPS: total rated load 2.10-2.40 kW (exact). Miele K 28202 D: rated current 1200 mA (exact), no step power given. Miele FN 28262: rated current 1300 mA, 0.83 kWh per 24 h (exact), no step power given. Siemens BF634RGS1: connection rating 1220 W (exact). Siemens HM876GDS6S: 3600 W (family) and EX677LYC1E: 7.4 kW, zones of 2.2 and 3.3 kW (family); both facts only, since one step has no fixed size.
+- 1 new test (150 in all).
+
+</details>
+
 ## 1.21.0 – 2026-12-06
 
 Tell about an appliance in your own words. A new page, *Configure → Tell about an appliance*, has a name and one free text: what it is, how and when it is used, brand and model. Nothing technical is asked and everything is optional. What the integration understands makes the first guess better and puts it under your name; the rest is kept as written.
