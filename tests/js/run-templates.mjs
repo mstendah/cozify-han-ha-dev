@@ -48,10 +48,13 @@ for (const language of ["en", "fi", "sv"]) {
       entities, appliances: on ? ["sensor.han_fridge"] : [], seed_names: on ? [{ sv: "Kylskåp", fi: "Jääkaappi", en: "Fridge" }] : [] };
     const hass = { language, locale: { language }, states, user: { is_admin: true },
       callWS: async () => ({ meters: [meter] }) };
-    const out = await strategy.generate({ advanced: true, language }, hass);
+    const out = await strategy.generate({ advanced: true, language: "xx" }, hass);
     // overview, cost, appliances (only with learning), settings, technology, diagnostics: every view is generated and checked
     const expected = on ? 6 : 5;
     if (out.views.length !== expected) failures.push(`${language}: ${out.views.length} views, expected ${expected}`);
+    // tab labels: icons on every tab with 6 or more tabs, text only below that (same rule as the Hub dashboard)
+    const iconed = out.views.filter((v) => v.icon).length;
+    if (iconed !== (on ? 6 : 0)) failures.push(`${language}: ${iconed} tab icons with ${out.views.length} tabs`);
     walk(out, `${language}/${on ? "all" : "minimal"}`);
     // Settings: no number sliders; one Price card that shows the current values and opens Change settings
     const settings = out.views.find((v) => v.path === "settings");

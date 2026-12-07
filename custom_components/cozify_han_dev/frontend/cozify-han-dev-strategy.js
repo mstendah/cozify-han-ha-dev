@@ -61,7 +61,7 @@ const STR = {
     cloud_7d: "Cloud connection, 7 days", max: "Max",
     no_meter: "No Cozify HAN (dev) found. Add the integration first.",
     opt_advanced: "Advanced: Technology and Diagnostics tabs", opt_luxury: "Luxury cards (needs button-card from the Marketplace)",
-    opt_entry_id: "Meter", opt_language: "Language (empty: same as Home Assistant)",
+    opt_entry_id: "Meter",
     when: "When", suggestion: "Suggestion", phases_tbl: "Phases",
     n_conf_online: "Cloud", n_conf_v: "Firmware", n_ip_address: "IP address", n_conf_wifi_ssid: "Wi-Fi",
     n_serial_number: "Serial number", n_mac_address: "MAC", n_conf_fuse: "Main fuse", n_conf_channel: "Update channel",
@@ -127,7 +127,7 @@ const STR = {
     cloud_7d: "Molnanslutning, 7 dygn", max: "Max",
     no_meter: "Ingen Cozify HAN (dev) hittades. Lägg till integrationen först.",
     opt_advanced: "Avancerat: flikarna Teknik och Diagnostik", opt_luxury: "Lyxkort (kräver button-card från Marketplace)",
-    opt_entry_id: "Mätare", opt_language: "Språk (tomt: samma som Home Assistant)",
+    opt_entry_id: "Mätare",
     when: "När", suggestion: "Förslag", phases_tbl: "Faser",
     n_conf_online: "Moln", n_conf_v: "Programversion", n_ip_address: "IP-adress", n_conf_wifi_ssid: "Wi-Fi",
     n_serial_number: "Serienummer", n_mac_address: "MAC", n_conf_fuse: "Huvudsäkring", n_conf_channel: "Uppdateringskanal",
@@ -193,7 +193,7 @@ const STR = {
     cloud_7d: "Pilviyhteys, 7 vrk", max: "Maks.",
     no_meter: "Cozify HAN (dev) -integraatiota ei löytynyt. Lisää integraatio ensin.",
     opt_advanced: "Edistynyt: Tekniikka- ja Diagnostiikka-välilehdet", opt_luxury: "Ylelliset kortit (vaatii button-cardin Marketplacesta)",
-    opt_entry_id: "Mittari", opt_language: "Kieli (tyhjä: sama kuin Home Assistantissa)",
+    opt_entry_id: "Mittari",
     when: "Milloin", suggestion: "Ehdotus", phases_tbl: "Vaiheet",
     n_conf_online: "Pilvi", n_conf_v: "Laiteohjelmisto", n_ip_address: "IP-osoite", n_conf_wifi_ssid: "Wi-Fi",
     n_serial_number: "Sarjanumero", n_mac_address: "MAC", n_conf_fuse: "Pääsulake", n_conf_channel: "Päivityskanava",
@@ -222,8 +222,8 @@ const STR = {
   },
 };
 
-const lang = (hass, forced) => {
-  if (forced && STR[forced]) return forced;
+// No language setting of its own: the dashboard follows Home Assistant's language (English as fallback).
+const lang = (hass) => {
   const l = ((hass && ((hass.locale && hass.locale.language) || hass.language)) || navigator.language || "en")
     .slice(0, 2).toLowerCase();
   return STR[l] ? l : "en";
@@ -1269,9 +1269,17 @@ async function defined(tag, ms) {
     new Promise((res) => setTimeout(() => res(false), ms))]);
 }
 
+// Tab labels: text. With 6 or more tabs every tab of the dashboard gets an icon instead (the name stays
+// as its label), so that the tabs of one dashboard look alike. Same rule as the Cozify Hub dashboard.
+const TAB_ICONS = { overview: "mdi:home", cost: "mdi:cash-multiple", appliances: "mdi:home-lightning-bolt",
+  technology: "mdi:router-wireless", diagnostics: "mdi:stethoscope", settings: "mdi:tune-variant" };
+function tabIcons(views) {
+  if (views.length >= 6) views.forEach((v) => { v.icon = TAB_ICONS[v.path] || "mdi:view-dashboard"; });
+}
+
 class CozifyHanDashboardStrategy extends HTMLElement {
   static async generate(config, hass) {
-    const l = lang(hass, config.language);
+    const l = lang(hass);
     let meters = [];
     try {
       meters = (await hass.callWS({ type: `${DOMAIN}/dashboard` })).meters || [];
@@ -1295,6 +1303,7 @@ class CozifyHanDashboardStrategy extends HTMLElement {
         ...(m.learning || m.learning_elsewhere ? [appliancesView(m, e, l, lux, hass, lux && hasSankey)] : []),    // the switch is on the Settings tab
         settingsView(m, e, l, lux)];
       if (advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
+      tabIcons(views);
       if (!m.setup && views[0].sections) {
         // The setup guide has not been run: one button at the very top, gone once it has.
         const open = { action: "navigate", navigation_path: `/config/integrations/integration/${DOMAIN}` };
@@ -1354,14 +1363,12 @@ class CozifyHanStrategyEditor extends HTMLElement {
       });
       this.appendChild(this._form);
     }
-    const l = lang(this._hass, this._config.language);
+    const l = lang(this._hass);
     this._form.hass = this._hass;
     this._form.data = { advanced: false, luxury: true, ...this._config };
     this._form.schema = [
       { name: "advanced", selector: { boolean: {} } },
       { name: "luxury", selector: { boolean: {} } },
-      { name: "language", selector: { select: { mode: "dropdown", options: [
-        { value: "sv", label: "Svenska" }, { value: "fi", label: "Suomi" }, { value: "en", label: "English" }] } } },
       { name: "entry_id", selector: { config_entry: { integration: DOMAIN } } },
     ];
     this._form.computeLabel = (s) => T(l, `opt_${s.name}`);

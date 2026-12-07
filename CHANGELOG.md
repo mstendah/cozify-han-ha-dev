@@ -4,6 +4,20 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.32.2 – 2026-12-07
+
+**Same tabs as the Cozify Hub dashboard, and only Home Assistant's language.** With six or more tabs every tab gets an icon (the name stays as its label); with fewer tabs the names are shown as text. The dashboard has no language setting of its own any more and ignores an old one stored in a dashboard: it follows the language of Home Assistant, English if that language is not available.
+
+**Do I need to do anything?** No. Refresh the dashboard page after the update.
+
+<details>
+<summary>Technical details</summary>
+
+- `frontend/cozify-han-dev-strategy.js`: `tabIcons(views)` and `TAB_ICONS` (overview home, cost cash-multiple, appliances home-lightning-bolt, technology router-wireless, diagnostics stethoscope, settings tune-variant); `lang(hass)` ignores `config.language`; the language field is gone from the strategy editor.
+- `tests/js/run-templates.mjs`: icons on every tab with 6 tabs and none below; a stored language is ignored. Tests: 219 and 666 templates.
+
+</details>
+
 ## 1.32.1 – 2026-12-07
 
 **A shorter Settings tab.** The five sliders are gone. One Price card shows the current margin, tax and monthly fees on one line and opens Change settings, where all price settings are together. The update interval is shown on the Change settings card.
