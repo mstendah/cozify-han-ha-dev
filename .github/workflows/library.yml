@@ -1,0 +1,40 @@
+name: "Shared library"
+
+# Builds community.json from the rows the receiver collected and opens a pull request. Nothing is
+# published without a maintainer reading the pull request and signing the file (tools/sign_community.py).
+# Without the secret LIBRARY_ROWS_URL (the receiver does not exist yet) this does nothing.
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ROWS_URL: ${{ secrets.LIBRARY_ROWS_URL }}
+      ROWS_TOKEN: ${{ secrets.LIBRARY_ROWS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: "Do nothing until a receiver is configured"
+        if: env.ROWS_URL == ''
+        run: echo "No receiver configured (LIBRARY_ROWS_URL is empty); nothing to build."
+      - uses: actions/setup-python@v6
+        if: env.ROWS_URL != ''
+        with: { python-version: "3.14" }
+      - name: "Fetch rows and build"
+        if: env.ROWS_URL != ''
+        run: |
+          curl -fsS -H "Authorization: Bearer $ROWS_TOKEN" "$ROWS_URL" -o /tmp/rows.jsonl
+          python tools/build_community.py /tmp/rows.jsonl --report /tmp/report.md
+      - uses: peter-evans/create-pull-request@v7
+        if: env.ROWS_URL != ''
+        with:
+          branch: library/update
+          title: "Shared library update"
+          body-path: /tmp/report.md
+          commit-message: "Shared library update (unsigned: sign before merging)"

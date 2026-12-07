@@ -3,6 +3,8 @@
  "sv": {
   "Active Appliances": "Aktiva apparater",
   "Advanced Dashboard": "Avancerad dashboard",
+  "Shared Library": "Delat bibliotek",
+  "Share My Appliances": "Dela mina apparater",
   "Live Stream": "Direktström",
   "Update Interval": "Uppdateringsintervall",
   "Price Margin": "Prismarginal",
@@ -108,6 +110,8 @@
  "fi": {
   "Active Appliances": "Käynnissä olevat laitteet",
   "Advanced Dashboard": "Edistynyt dashboard",
+  "Shared Library": "Jaettu kirjasto",
+  "Share My Appliances": "Jaa laitteeni",
   "Live Stream": "Suora virta",
   "Update Interval": "Päivitysväli",
   "Price Margin": "Hintamarginaali",

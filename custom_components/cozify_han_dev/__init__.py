@@ -29,6 +29,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from .ai import AI_TASK, async_register_service
     from .shared import async_register_service as register_shared
     await register_shared(hass)        # export_shared: brand, model and type only
+    from .library_sync import async_setup_library
+    lib = await async_setup_library(hass)    # the shared library: pulled, signed, read-only
+    from . import contribute
+    from .library_sync import first_run_notice
+    first_run_notice(hass, lib)
+    contribute.start(hass, lib, entry)       # dormant until a receiver is configured
     if AI_TASK:
         await async_register_service(hass)
     await async_setup_nilm(hass, entry)
@@ -58,5 +64,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if rt is not None:
         await rt.async_stop()
     release_nilm(hass, entry.entry_id)
+    if len(hass.config_entries.async_loaded_entries(DOMAIN)) <= 1:
+        lib = hass.data.get(DOMAIN, {}).pop("library", None)
+        if lib is not None:
+            lib.stop()
     hass.data.get(DOMAIN, {}).pop(f"coordinator_{entry.entry_id}", None)
     return await hass.config_entries.async_unload_platforms(entry, ["sensor", *LATER_PLATFORMS])

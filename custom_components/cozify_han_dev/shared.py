@@ -29,18 +29,21 @@ TYPE_ENGLISH = {
 }
 
 
-def shared_appliances(options: dict[str, Any]) -> dict:
+def shared_appliances(options: dict[str, Any], with_names: bool = False) -> dict:
     """{"appliances": [{"brand", "model", "type"}], "not_in_catalogue": n}: from the household answers and
     from the appliances described in the user's own words."""
     from .describe import DESCRIBED, _all, understand
     from .household import MODELS
 
+    from .library_sync import clean_text
     found: dict[tuple, dict] = {}
     unknown = 0
+    current = [None]            # the user's own name of the appliance being read (only used to find its usage)
 
     def add(entry: dict) -> None:
         found[(entry["brand"], entry["model"], "")] = {
-            "brand": entry["brand"], "model": entry["model"], "type": TYPE_NAMES.get(entry.get("kind"), "appliance")}
+            "brand": entry["brand"], "model": entry["model"], "type": TYPE_NAMES.get(entry.get("kind"), "appliance"),
+            "_name": current[0]}
 
     for kind, typed in (options.get(MODELS) or {}).items():
         if not typed:
@@ -49,6 +52,7 @@ def shared_appliances(options: dict[str, Any]) -> dict:
         add(entry) if entry else None
         unknown += entry is None
     for item in options.get(DESCRIBED) or []:
+        current[0] = item.get("name")
         brand = (item.get("brand") or "").strip()
         if brand or (item.get("type") or "").strip():
             # typed in the make, model and type fields: shared as typed (never the name)
@@ -56,14 +60,27 @@ def shared_appliances(options: dict[str, Any]) -> dict:
             if brand and model.lower().startswith(brand.lower()):
                 model = model[len(brand):].strip()
             kind = (item.get("type") or "").strip()
-            found[(brand, model, kind)] = {"brand": brand, "model": model, "type": TYPE_ENGLISH.get(kind, kind.replace("_", " ")) or "appliance"}
+            found[(brand, model, kind)] = {"brand": brand, "model": model,
+                                           "type": TYPE_ENGLISH.get(kind, kind.replace("_", " ")) or "appliance",
+                                           "_name": current[0]}
             continue
         entry = understand(item.get("name") or "", _all(item), item.get("ai"))["model"]
         if entry:
             add(entry)
         elif (item.get("model") or "").strip():
             unknown += 1
-    return {"appliances": sorted(found.values(), key=lambda a: (a["brand"], a["model"], a["type"])), "not_in_catalogue": unknown}
+    rows = []
+    for a in sorted(found.values(), key=lambda a: (a["brand"], a["model"], a["type"])):
+        brand, model = clean_text(a["brand"]), clean_text(a["model"])
+        typ = clean_text(a["type"], 30)
+        if not (brand and model and typ):         # anything that does not look like a brand and model stays at home
+            unknown += 1
+            continue
+        row = {"brand": brand, "model": model, "type": typ}
+        if with_names:
+            row["_name"] = a.get("_name")
+        rows.append(row)
+    return {"appliances": rows, "not_in_catalogue": unknown}
 
 
 async def async_register_service(hass) -> None:

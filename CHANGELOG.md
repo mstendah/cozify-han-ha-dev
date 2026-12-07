@@ -4,6 +4,23 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.33.0 – 2026-12-07
+
+**A shared appliance library.** Cozify HAN now recognises more appliances with a library that other users help to build. The library is downloaded about once a day from the project's repository, checked with a digital signature, and used after the built-in one. You can help it grow: a new switch on the Settings tab, **Share my appliances**, shares only the make, model and type of your appliances and a small anonymous summary of how they are used (typical power, length of a run, part of the day), never your own names, times, rooms or readings. It is **off until you switch it on**, and the card shows exactly what would be shared first. Nothing is sent yet: the receiving side does not exist, so the switch only prepares.
+
+**Do I need to do anything?** No. Using the library is on by default and only receives. To help it grow, switch on Share my appliances on the Settings tab. A one-time notice tells you about it.
+
+<details>
+<summary>Technical details</summary>
+
+- `library_core.py` (pure: checks, limits, ed25519 verification), `library_sync.py` (pull with ETag, 1 MB cap, random timing, `Store`, preferences), `contribute.py` (filters, usage summary with medians and coarse steps, rotating random id, dormant until `CONTRIBUTE_URL` is set), `appliance_types.py` (the type list, shared with the tools). Community entries are matched exactly and after the shipped catalogue (`signatures.set_community`).
+- Switches `Shared Library` and `Share My Appliances` (kept in `.storage`, no reload) with a living description on the Settings tab; first-run notice in en/sv/fi.
+- `tools/build_community.py` (thresholds: listed from 2 homes, profile from max(3, 5 %), early below 10 homes, burst flags), `tools/sign_community.py`, `.github/workflows/library.yml` (does nothing until a receiver is configured), starter `nilm/library/community.json` and its signature. Design: `docs/LIBRARY_SHARING.md`.
+- `make_production.py` leaves out the dev signature and takes the production public key from `production/library_public_key.txt`.
+- Tests: 243 on HA 2026.2 and 2026.7, 690 dashboard templates.
+
+</details>
+
 ## 1.32.5 – 2026-12-07
 
 **One edit card for every appliance.** Fridges and freezers now have a name field like all other appliances and can be renamed. Make, model and type are filled in from what you have already told it (for example the Miele fridge and the Siemens oven), also when it was written in free text. If you have two appliances of the same kind, nothing is guessed from the other one.

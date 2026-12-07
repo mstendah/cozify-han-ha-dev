@@ -45,7 +45,7 @@ RENAMES: list[tuple[str, str]] = [
 ]
 TEXT_SUFFIXES = {".py", ".json", ".yaml", ".yml", ".md", ".js", ".txt", ".ini", ".cfg"}
 COPY = ["tests", "tools", "docs", "pytest.ini", "requirements_test.txt", ".github/workflows/tests.yml"]
-SKIP = {"__pycache__", ".pytest_cache", "make_production.py", "MODEL_HANDOVER.md"}   # the model project's working notes stay in the dev copy
+SKIP = {"__pycache__", ".pytest_cache", "make_production.py", "MODEL_HANDOVER.md", "community.json.sig"}   # the dev signature is not valid for production   # the model project's working notes stay in the dev copy
 # Phrases that only make sense in the dev copy; checked after renaming.
 FORBIDDEN = re.compile(r"cozify_han_dev|cozify-han-dev|Cozify HAN [Dd]ev\b|[\w)] \(dev\)|mstendah")
 
@@ -71,6 +71,10 @@ def write(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     if src.suffix in TEXT_SUFFIXES:
         text = rename(src.read_text(encoding="utf-8"))
+        if src.name == "library_core.py":    # production has Cozify's own signing key, given in production/library_public_key.txt
+            key_file = DEV / "production" / "library_public_key.txt"
+            key = key_file.read_text().strip() if key_file.is_file() else ""
+            text = re.sub(r'PUBLIC_KEY_HEX = "[0-9a-f]*"', f'PUBLIC_KEY_HEX = "{key}"', text)
         if src.name == "ai.py":             # the AI Task help is not part of the production build yet
             assert "AI_TASK = True" in text
             text = text.replace("AI_TASK = True", "AI_TASK = False")

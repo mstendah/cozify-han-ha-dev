@@ -2,7 +2,7 @@
 
 Goal: every Cozify HAN gets better at recognising appliances because all users together describe them. Users give make, model and type, and receive the combined library back. Dev installs pull from the dev repo, production installs from Cozify's production repo.
 
-Status: this document is the design. Built so far: the list of make, model and type (`shared.py`). Everything else below is built in the steps at the end.
+Status: steps 1 to 4 are built (1.33.0); the receiver and the production keys are Cozify's part (see the end).
 
 ## What is shared, and what is not
 
@@ -14,8 +14,8 @@ The client filters before the preview and before sending (not only on the server
 
 ## Two separate switches
 
-- **Use the shared library** (pull): on by default. Needs no consent for sending.
-- **Share my list** (contribute): the first-run screen offers "Share and use the library" (preselected), "Only use the library" and "Neither". Sending starts only after that choice has been made and the preview has been shown once. Whether a preselected choice is acceptable is for Cozify's legal side (see Legal point); until they confirm, production builds keep sending dormant.
+- **Use the shared library** (pull): on by default. It only receives; nothing leaves the home.
+- **Share my appliances** (contribute): **off by default**. Sharing is the user's own choice, so there is no legal question about a preselected consent. The design makes it very easy and attractive to switch on: the card is the first one in Features on the Settings tab, glowing, with the text "Tap to help the library grow. Only make, model and type, you see it first"; a one-time notice (in the user's language) invites the user to switch it on with one tap; and the card shows the preview of exactly what would be shared. Switching on is one tap; sending starts at once (when a receiver exists).
 
 ## Pull (library to every home)
 
@@ -30,7 +30,7 @@ The client filters before the preview and before sending (not only on the server
 ## Contribute (homes to library)
 
 - Payload `{"schema": 1, "install": "<random id>", "appliances": [{brand, model, type, power_w, minutes, parts}]}` over HTTPS to `CONTRIBUTE_URL`. The id is random, rotates every 90 days, and is never published.
-- Timing: sent at a random time within the day, at most once a day, only when the list changed, never before the first-run choice. The random time stops "bought something today" showing in upload times.
+- Timing: sent at a random time within the day, at most once a day, only when the list changed, never unless the user has switched sharing on. The random time stops "bought something today" showing in upload times.
 - Receiver (owned by Cozify, simplest option a small cloud function): validates with the same filter, splits each payload into separate rows `(brand, model, type, profile, id-window)` on arrival so lists are not stored together, never logs IP or time of day (keeps the date only), keeps raw rows 90 days, rate-limits per IP and network. Until the URL exists the constant is empty: switch, preview and everything else work and nothing is sent. The Settings card says so.
 - No public GitHub issue flow (it would show the poster's account). Until the receiver exists a maintainer can collect lists by hand from users who send `export_shared` output on their own initiative.
 
@@ -56,9 +56,9 @@ The Settings card says it in plain words: "Library: 412 models from other users,
 
 Switching off sending stops uploads and drops the id. "Remove local library" deletes the pulled copy. Already counted contributions cannot be deleted because they are only counts without identity; the preview card says so. Raw rows disappear after 90 days.
 
-## Legal point for Cozify (not code)
+## Legal point
 
-Default-on sending is legally an opt-out and needs a lawful basis under EU data protection law. The data is designed to be anonymous, but an id that lasts 90 days can count as an identifier. Proposal: the first-run screen above, with the preview; production keeps sending dormant until Cozify's legal side confirms the wording and the preselection.
+Because sharing is off until the user switches it on, it is consent given by an active choice. The text of the notice and of the card should still be read by Cozify's legal side before production sends anything; production keeps sending dormant until the receiver exists anyway.
 
 ## Build steps
 
@@ -71,5 +71,5 @@ Default-on sending is legally an opt-out and needs a lawful basis under EU data 
 ## Needed from Cozify (not code)
 
 - The receiver URL and who runs it, with the retention and abuse rules above.
-- Legal confirmation of the first-run wording and preselection.
+- A look from Cozify's legal side at the wording of the invitation and the preview.
 - Who holds the production signing key and reviews pull requests.
