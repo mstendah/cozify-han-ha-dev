@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.30.3 – 2026-12-07
+
+**Clearer names in "Where it went".** "Always on" is now "Always on (standby)" and "Not identified" is "Not yet recognised", so it is clear that the second one shrinks as the learning improves.
+
+**Do I need to do anything?** No. Refresh the dashboard page after the update.
+
+<details>
+<summary>Technical details</summary>
+
+- `frontend/cozify-han-dev-strategy.js`: `flow_base` and `flow_unknown` in en/sv/fi. Tests: 217.
+
+</details>
+
 ## 1.30.2 – 2026-12-07
 
 **The Settings tab shows proper texts again.** Since the merge of Cozify's review fixes the Settings tab showed raw text keys such as "set_features". The texts are back in English, Swedish and Finnish, the sliders have short names, and a test now checks that every dashboard text exists in every language.
