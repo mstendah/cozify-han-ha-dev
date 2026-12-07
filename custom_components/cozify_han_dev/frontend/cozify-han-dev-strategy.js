@@ -907,18 +907,21 @@ function luxAppliancesView(m, e, l, hass, sankey) {
     const choices = [0, 1, 2].filter((i) => e["nilm_choice_" + (i + 1)]).map(choice);
     if (choices.length) naming.push({ type: "conditional", conditions: [ask],
       card: { type: "grid", columns: 1, square: false, cards: choices } });
-    naming.push({ type: "conditional", conditions: [ask], card: { type: "entities", show_header_toggle: false,
-      entities: [{ entity: e.nilm_name, name: T(l, "q_other") },
-        ...(e.nilm_make ? [{ entity: e.nilm_make, name: T(l, "fix_make") + " (" + T(l, "optional") + ")" }] : []),
-        ...(e.nilm_model ? [{ entity: e.nilm_model, name: T(l, "fix_model") + " (" + T(l, "optional") + ")" }] : []),
-        ...(e.nilm_category ? [{ entity: e.nilm_category, name: T(l, "fix_type") }] : [])] } });
-    if (e.nilm_category && e.nilm_type_custom) naming.push({ type: "conditional", conditions: [ask, { condition: "state", entity: e.nilm_category, state: "other" }],
-      card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_type_custom, name: T(l, "fix_type_custom") }] } });
-    naming.push({ type: "conditional", conditions: [ask, { condition: "state", entity: e.nilm_name, state_not: "" }],
-      card: luxButton({ name: T(l, "q_save"), icon: "mdi:content-save", rgb: "77,182,172", tap_action: press(e.nilm_label) }) });
+    // the buttons come right after the choices, so the details of the event are still in view when you decide;
+    // the free form (name, make and model side by side, type) follows below them
     naming.push({ type: "conditional", conditions: [ask], card: { type: "grid", columns: 2, square: false, cards: [
       ...(e.nilm_skip ? [luxButton({ name: T(l, "q_later"), icon: "mdi:clock-outline", rgb: "255,179,0", tap_action: press(e.nilm_skip) })] : []),
       luxButton({ name: T(l, "q_never"), icon: "mdi:eye-off", rgb: "144,164,174", tap_action: press(e.nilm_ignore) })] } });
+    const row = (entity, name) => ({ type: "entities", show_header_toggle: false, entities: [{ entity, name }] });
+    naming.push({ type: "conditional", conditions: [ask], card: { type: "vertical-stack", cards: [
+      row(e.nilm_name, T(l, "q_other")),
+      ...(e.nilm_make && e.nilm_model ? [{ type: "horizontal-stack", cards: [
+        row(e.nilm_make, T(l, "fix_make")), row(e.nilm_model, T(l, "fix_model"))] }] : []),
+      ...(e.nilm_category ? [row(e.nilm_category, T(l, "fix_type"))] : [])] } });
+    if (e.nilm_category && e.nilm_type_custom) naming.push({ type: "conditional", conditions: [ask, { condition: "state", entity: e.nilm_category, state: "other" }, { condition: "state", entity: e.nilm_name, state_not: "" }],
+      card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_type_custom, name: T(l, "fix_type_custom") }] } });
+    naming.push({ type: "conditional", conditions: [ask, { condition: "state", entity: e.nilm_name, state_not: "" }],
+      card: luxButton({ name: T(l, "q_save"), icon: "mdi:content-save", rgb: "77,182,172", tap_action: press(e.nilm_label) }) });
   }
   if (naming.length) sections.push({ type: "grid", cards: naming });
   const period = periodPanel(e, l);

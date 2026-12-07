@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.33.3 – 2026-12-07
+
+**The question about an unknown event is easier to answer.** The buttons (the suggested names, Ask me later, Never ask about this) now come right under the details of the event, so you see the data while you decide. The free form for another name comes after them, with make and model side by side so it takes less room.
+
+**Do I need to do anything?** No. Refresh the dashboard page after the update.
+
+<details>
+<summary>Technical details</summary>
+
+- `frontend/cozify-han-dev-strategy.js`: order of the cards in the naming section; make and model in a horizontal stack; the custom type row only appears once a name is typed. Tests: 243 and 678 templates.
+
+</details>
+
 ## 1.33.2 – 2026-12-07
 
 **An invitation to join, and less technical text.** While you have not joined the shared library, the Appliances tab shows one glowing card at the top: "Help the appliance library grow", one tap to join. It disappears when you have joined. The line about when sharing starts is gone from the Settings tab.
