@@ -41,6 +41,7 @@ RENAMES: list[tuple[str, str]] = [
     ("cozify_han_dev", "cozify_han"),
     ("cozify-han-dev", "cozify-han"),
     (" (dev)", ""),
+    ('\')} Dev"', '\')}"'),   # device name suffix
 ]
 TEXT_SUFFIXES = {".py", ".json", ".yaml", ".yml", ".md", ".js", ".txt", ".ini", ".cfg"}
 COPY = ["tests", "tools", "docs", "pytest.ini", "requirements_test.txt", ".github/workflows/tests.yml"]

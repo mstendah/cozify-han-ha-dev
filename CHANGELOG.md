@@ -4,6 +4,20 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.30.1 – 2026-12-07
+
+**Fix for newer Home Assistant versions.** From Home Assistant 2026.7 the entity ids of the integration came out doubled. The device is now named "Cozify HAN Dev", so the ids stay as before.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `sensor.py`: device name suffix " Dev" instead of " (dev)", so that Home Assistant strips the device name from the entity ids. `make_production.py` removes the suffix in the production build.
+- Tests: 216, run on Home Assistant 2026.2 and 2026.7.
+
+</details>
+
 ## 1.30.0 – 2026-12-07
 
 **What may be shared is brand, model and type, nothing else.** The new action `cozify_han_dev.export_shared` lists the appliances of a home as "Harvia, Kivi PI70, electric sauna heater". Your own names for appliances, the free text you wrote, rooms, times and readings are never in it. Only brands and models that the catalogue knows are listed, so nothing private can come along from a typed text.

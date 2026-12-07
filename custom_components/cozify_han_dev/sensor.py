@@ -415,7 +415,7 @@ class CozifyBaseEntity(CoordinatorEntity):
 
         return {
             "identifiers": {(DOMAIN, mac)},
-            "name": f"{self._device_info_data.get('name', 'Cozify HAN')} (dev)",
+            "name": f"{self._device_info_data.get('name', 'Cozify HAN')} Dev",
             "manufacturer": "Cozify",
             "model": model,
             "sw_version": version,
