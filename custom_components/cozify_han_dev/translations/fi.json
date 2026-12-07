@@ -231,10 +231,11 @@
       },
       "alarms": {
         "title": "Hälytysrajat",
-        "description": "Varoittaa, kun yksi vaihe kuormittaa yli tämän osuuden pääsulakkeesta 10 sekunnin ajan. Tehomaksuhälytys varoittaa, kun tunti on ylittämässä rajan; arvolla 0 käytetään kuukauden suurinta tuntia.",
+        "description": "Varoittaa, kun yksi vaihe kuormittaa yli tämän osuuden pääsulakkeesta 10 sekunnin ajan. Tehomaksuhälytys seuraa viimeisten peräkkäisten 15 minuutin jaksojen keskitehoa (4 = 60 minuuttia, Energiaviraston määräyksen mukaan viimeistään vuodesta 2029) ja varoittaa, kun se on ylittämässä rajan. Maksu koskee 8 kW ylittävää osaa, joten se on oletus; arvolla 0 raja on kuukauden suurin arvo. Jotkin verkkoyhtiöt käyttävät jo eri sääntöä: aseta jaksojen määrä ja raja oman verkkoyhtiösi mukaan.",
         "data": {
           "warn_pct": "Varoita tällä osuudella pääsulakkeesta (%)",
-          "effect_limit": "Tehomaksuhälytyksen raja (kW, 0 = kuukauden suurin tunti)"
+          "effect_limit": "Tehomaksuhälytyksen raja (kW, 0 = kuukauden suurin arvo)",
+          "periods": "Peräkkäisten 15 minuutin jaksojen määrä (4 = 60 minuuttia)"
         }
       },
       "dashboard": {

@@ -231,10 +231,11 @@
       },
       "alarms": {
         "title": "Alarm limits",
-        "description": "Warns when a phase carries more than this share of the main fuse for 10 seconds. The effect tariff alarm warns when the hour is heading above the limit; with 0 it uses the highest hour of this month.",
+        "description": "Warns when a phase carries more than this share of the main fuse for 10 seconds. The effect tariff alarm watches the average power of the last 15-minute periods in a row (4 = 60 minutes, as in the Energy Authority regulation, which applies at the latest from 2029) and warns when it is heading above the limit. By law the fee is for the part above 8 kW, so that is the default; with 0 the limit is the highest value of this month. Some grid companies already use another rule: set the number of periods and the limit to match your grid company.",
         "data": {
           "warn_pct": "Warn at this share of the main fuse (%)",
-          "effect_limit": "Effect tariff alarm limit (kW, 0 = the highest hour this month)"
+          "effect_limit": "Effect tariff alarm limit (kW, 0 = the highest value this month)",
+          "periods": "Number of 15-minute periods in a row (4 = 60 minutes)"
         }
       },
       "dashboard": {

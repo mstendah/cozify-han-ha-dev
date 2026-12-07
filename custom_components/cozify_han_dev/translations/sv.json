@@ -231,10 +231,11 @@
       },
       "alarms": {
         "title": "Larmgränser",
-        "description": "Varnar när en fas bär mer än denna andel av huvudsäkringen i 10 sekunder. Effekttariffslarmet varnar när timmen är på väg över gränsen; med 0 används månadens högsta timme.",
+        "description": "Varnar när en fas bär mer än denna andel av huvudsäkringen i 10 sekunder. Effektavgiftslarmet följer medeleffekten för de senaste kvartarna i rad (4 = 60 minuter, enligt Energimyndighetens föreskrift som gäller senast från 2029) och varnar när den är på väg över gränsen. Avgiften gäller delen över 8 kW, så det är grundvärdet; med 0 är gränsen månadens högsta värde. Vissa nätbolag använder redan en annan regel: ställ in antal kvartar och gräns efter ditt nätbolag.",
         "data": {
           "warn_pct": "Varna vid denna andel av huvudsäkringen (%)",
-          "effect_limit": "Gräns för effekttariffslarm (kW, 0 = månadens högsta timme)"
+          "effect_limit": "Gräns för effektavgiftslarm (kW, 0 = månadens högsta värde)",
+          "periods": "Antal kvartar i rad (4 = 60 minuter)"
         }
       },
       "dashboard": {

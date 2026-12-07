@@ -114,7 +114,7 @@ class FuseAlarm(_Base, BinarySensorEntity):
 
 
 class EffectAlarm(_Base, BinarySensorEntity):
-    """On from the warning level: this hour's average power is heading for the month's highest hour."""
+    """On from the warning level: the average power of the last quarter hours in a row is heading for the limit."""
 
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
 
@@ -128,7 +128,7 @@ class EffectAlarm(_Base, BinarySensorEntity):
     @property
     def extra_state_attributes(self) -> dict:
         a = self._rt.alarms
-        return {"level": a.effect_level, "hour_average_w": round(a.hour_avg_w), "projected_w": round(a.projected_w),
+        return {"level": a.effect_level, "window_average_w": round(a.window_avg_w), "periods": int(a.periods), "projected_w": round(a.projected_w),
                 "limit_w": round(a.limit_w), "month_peak_w": round(a.peak_w), "own_limit": a.effect_limit_w > 0,
                 "warning_at_percent": a.warn_pct}
 
@@ -161,4 +161,5 @@ def alarm_entities(coordinator, entry, info, runtime):
 
 def alarm_numbers(coordinator, entry, info, runtime):
     return [AlarmNumber(coordinator, entry, info, runtime, "warn_pct", "Alarm Warning Level", "mdi:alert-outline", 50, 99, 1, "%"),
-            AlarmNumber(coordinator, entry, info, runtime, "effect_limit_w", "Effect Tariff Limit", "mdi:gauge", 0, 50, 0.1, "kW", 1000.0)]
+            AlarmNumber(coordinator, entry, info, runtime, "effect_limit_w", "Effect Tariff Limit", "mdi:gauge", 0, 50, 0.1, "kW", 1000.0),
+            AlarmNumber(coordinator, entry, info, runtime, "periods", "Effect Tariff Periods", "mdi:timer-sand", 1, 8, 1, "x 15 min")]

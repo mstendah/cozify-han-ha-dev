@@ -232,12 +232,14 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
         if user_input is not None:
             runtime.set_option("warn_pct", float(user_input["warn_pct"]))
             runtime.set_option("effect_limit_w", float(user_input["effect_limit"]) * 1000.0)
+            runtime.set_option("periods", float(user_input["periods"]))
             return self.async_create_entry(title="", data=dict(self.config_entry.options))
         box = lambda low, high, step, unit: selector.NumberSelector(selector.NumberSelectorConfig(  # noqa: E731
             min=low, max=high, step=step, unit_of_measurement=unit, mode=selector.NumberSelectorMode.BOX))
         return self.async_show_form(step_id="alarms", data_schema=vol.Schema({
             vol.Optional("warn_pct", default=round(runtime.alarms.warn_pct)): box(50, 99, 1, "%"),
             vol.Optional("effect_limit", default=round(runtime.alarms.effect_limit_w / 1000.0, 1)): box(0, 50, 0.1, "kW"),
+            vol.Optional("periods", default=round(runtime.alarms.periods)): box(1, 8, 1, "x 15 min"),
         }))
 
     async def async_step_dashboard(self, user_input=None):

@@ -4,6 +4,23 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.37.0 – 2026-12-07
+
+**The effect tariff alarm now follows the way Finnish grid companies measure the power fee.** It watches the average power of 15-minute periods in a row, four by default (60 minutes), as in the Energy Authority regulation that applies at the latest from 2029. It warns when that average is heading above your limit, 8 kW by default, which is the national threshold: the fee is for the part above it. You can change the number of periods and the limit to match your grid company, which may start earlier with its own rule.
+
+**Do I need to do anything?** No. If you had set your own limit it stays. Look at *Configure → Alarms* (or the Settings tab) to set the number of periods.
+
+<details>
+<summary>Technical details</summary>
+
+- Quarters are by the clock, so the window slides one quarter at a time. A quarter counts for the month's highest window only when 80 % of it was read; a restart or a gap does not make a false peak.
+- The running window is projected to the end of the current quarter at the present power, and must stay over the line for a minute before it warns.
+- New setting `periods` (1 to 8, number entity and Configure field). The default limit is 8 kW when none was saved; 0 still means the month's highest window.
+- Attribute `hour_average_w` is now `window_average_w`.
+- Source: the Energy Authority's regulation on power-based transmission fees (small customers: highest average of four adjacent 15-minute periods in the month, 8 kW threshold, in force 2 Feb 2026, to be applied by 1 Jan 2029).
+
+</details>
+
 ## 1.36.0 – 2026-12-07
 
 **Everything is in Configure, even without the dashboard.** *Configure* now has **Alarms** (the warning level and the effect tariff limit) and **Dashboard** (where to add the ready-made dashboard, with a link to Settings > Dashboards).
