@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.22.4 – 2026-12-07
+
+With the readable summary added in 1.22.3, the data block no longer fitted in the mail of a home with many appliances, and the mail asked for the file instead. The summary is now shorter and the block is packed tighter, so both fit again.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- The block uses the URL-safe base64 alphabet (`+` and `/` each took three characters in a mail link); `report.decode` and `tools/decode_report.py` read both alphabets.
+- The summary names at most 12 appliances, counts the events as named, recognised and unknown, and shows the latest two warnings.
+- The mail tries 60, 30, 20, 12, 6 and 0 events.
+
+</details>
+
 ## 1.22.3 – 2026-12-07
 
 **You can read what a problem report sends.** The mail now has a summary in plain text: the meter and its firmware, how the readings arrive, today's consumption, your appliances, the household answers and the latest warnings. The block at the end is the same data, complete and packed so that it fits in a mail, and the report file shows all of it in readable form.
