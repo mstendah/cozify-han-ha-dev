@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.38.1 – 2026-12-07
+
+**The question card is calmer and shorter.** The frame is blue like the rest of the dashboard instead of yellow, and the name, make, model and type fields are one compact list.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- The frame is blue while a question is open and green when all is answered. The four fields are rows of one entities card, with the free type text as a conditional row.
+
+</details>
+
 ## 1.38.0 – 2026-12-07
 
 **The question about an unknown event is now one card.** The event, the answers you can tap, "Ask me later", "Never ask about this", and the name, make, model and type fields all sit in one frame instead of several boxes below each other.

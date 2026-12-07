@@ -897,8 +897,9 @@ function luxAppliancesView(m, e, l, hass, sankey) {
   if (e.nilm_pick && e.nilm_unknown) {
     const s = e.nilm_status, pick = e.nilm_pick;
     naming.push(heading(T(l, "q_title"), "mdi:help-circle-outline"));
+    // a calm blue frame while a question is open (the amber is kept for warnings), green when all is answered
     const eventPanel = (inside) => luxPanel({ entity: pick, update: [e.nilm_unknown, pick, s].filter(Boolean), inside,
-      rgbJs: `(entity.attributes.cycle_id != null ? AMBER : GREEN)`, htmlJs: `
+      rgbJs: `(entity.attributes.cycle_id != null ? BLUE : GREEN)`, htmlJs: `
       const x = entity.attributes;
       const small = ${s ? `at('${s}', 'unknown_small') || 0` : "0"};
       if (x.cycle_id == null) return '<b>✓ ${T(l, "q_done")}</b>';
@@ -932,14 +933,14 @@ function luxAppliancesView(m, e, l, hass, sankey) {
     inside.actions = { type: "grid", columns: 2, square: false, cards: [
       ...(e.nilm_skip ? [luxButton({ name: T(l, "q_later"), icon: "mdi:clock-outline", rgb: "255,179,0", tap_action: press(e.nilm_skip) })] : []),
       luxButton({ name: T(l, "q_never"), icon: "mdi:eye-off", rgb: "144,164,174", tap_action: press(e.nilm_ignore) })] };
-    const row = (entity, name) => ({ type: "entities", show_header_toggle: false, entities: [{ entity, name }] });
-    inside.inputs = { type: "vertical-stack", cards: [
-      row(e.nilm_name, T(l, "q_other")),
-      ...(e.nilm_make && e.nilm_model ? [{ type: "horizontal-stack", cards: [
-        row(e.nilm_make, T(l, "fix_make")), row(e.nilm_model, T(l, "fix_model"))] }] : []),
-      ...(e.nilm_category ? [row(e.nilm_category, T(l, "fix_type"))] : []),
-      ...(e.nilm_category && e.nilm_type_custom ? [{ type: "conditional", conditions: [{ condition: "state", entity: e.nilm_category, state: "other" }, { condition: "state", entity: e.nilm_name, state_not: "" }],
-        card: row(e.nilm_type_custom, T(l, "fix_type_custom")) }] : [])] };
+    // one compact list: label on the left, the field on the right
+    inside.inputs = { type: "entities", show_header_toggle: false, state_color: false, entities: [
+      { entity: e.nilm_name, name: T(l, "q_other") },
+      ...(e.nilm_make ? [{ entity: e.nilm_make, name: T(l, "fix_make") }] : []),
+      ...(e.nilm_model ? [{ entity: e.nilm_model, name: T(l, "fix_model") }] : []),
+      ...(e.nilm_category ? [{ entity: e.nilm_category, name: T(l, "fix_type") }] : []),
+      ...(e.nilm_category && e.nilm_type_custom ? [{ type: "conditional", conditions: [{ entity: e.nilm_category, state: "other" }],
+        row: { entity: e.nilm_type_custom, name: T(l, "fix_type_custom") } }] : [])] };
     inside.save = { type: "conditional", conditions: [{ condition: "state", entity: e.nilm_name, state_not: "" }],
       card: luxButton({ name: T(l, "q_save"), icon: "mdi:content-save", rgb: "77,182,172", tap_action: press(e.nilm_label) }) };
     naming.push({ type: "conditional", conditions: [ask], card: eventPanel(inside) });
