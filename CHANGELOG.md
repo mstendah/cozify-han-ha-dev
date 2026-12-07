@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.38.0 – 2026-12-07
+
+**The question about an unknown event is now one card.** The event, the answers you can tap, "Ask me later", "Never ask about this", and the name, make, model and type fields all sit in one frame instead of several boxes below each other.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `luxPanel` can carry other cards in its own frame (`inside`, shown as button-card custom fields with a transparent card background); the naming section uses it. When there is no event the plain "all caught up" panel shows, as before.
+
+</details>
+
 ## 1.37.3 – 2026-12-07
 
 **Housekeeping, nothing changes for you.** The automatic check against the newest Home Assistant versions works again in the development copy.
