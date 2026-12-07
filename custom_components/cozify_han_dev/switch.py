@@ -32,6 +32,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class OptionSwitch(CozifyBaseEntity, SwitchEntity):
     """An on/off setting of the integration. Changing it reloads the integration once, like in Configure."""
 
+    _attr_entity_registry_visible_default = False     # edited on the dashboard's Settings tab, not in the device view
     _attr_should_poll = False
     _attr_entity_category = EntityCategory.CONFIG
 
@@ -64,6 +65,7 @@ class OptionSwitch(CozifyBaseEntity, SwitchEntity):
 class LibrarySwitch(CozifyBaseEntity, SwitchEntity):
     """Join the shared library: share my list and use what others share. Kept in the integration's own storage: no reload."""
 
+    _attr_entity_registry_visible_default = False     # edited on the dashboard's Settings tab, not in the device view
     _attr_should_poll = False
     _attr_entity_category = EntityCategory.CONFIG
 

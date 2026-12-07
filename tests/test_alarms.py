@@ -1,0 +1,134 @@
+"""1.34.0: the fuse and effect tariff alarms, and the settings that live on the dashboard only."""
+import pytest
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.cozify_han_dev.alarms import HOLD_S, Alarms
+from custom_components.cozify_han_dev.const import DOMAIN
+
+from .test_appliance_learning import _setup
+
+
+def _feed(a, seconds, currents, fuse=25.0, import_w=1000.0, start=0.0, minute0=0.0, month="2026-12", hour=10):
+    for i in range(int(seconds)):
+        t = start + i
+        a.update(t, month, hour, minute0 + i / 60.0, currents, fuse, import_w)
+    return start + seconds
+
+
+def test_fuse_warning_then_alarm_after_a_short_hold_and_back_with_hysteresis():
+    a = Alarms()
+    _feed(a, 5, [10, 10, 10])
+    assert a.fuse_level == "ok"
+    t = _feed(a, 5, [23.0, 10, 10], start=5)                        # 92 % but only 5 s: a spike, not a warning
+    assert a.fuse_level == "ok"
+    t = _feed(a, HOLD_S + 2, [23.0, 10, 10], start=t)               # held: warning
+    assert a.fuse_level == "warning" and a.pop_changes()[-1][:2] == ("fuse", "warning")
+    t = _feed(a, HOLD_S + 2, [26.0, 10, 10], start=t)               # over the fuse: alarm
+    assert a.fuse_level == "alarm" and a.pop_changes()[-1][2]["fuse_a"] == 25.0
+    _feed(a, 3, [10, 10, 10], start=t)
+    assert a.fuse_level == "ok"                                     # going down to ok is at once
+
+
+def test_a_current_swinging_around_a_line_makes_no_event_storm_and_a_jump_still_waits():
+    a = Alarms()
+    t = 0.0
+    for i in range(100):                                            # 94 % and 102 % in turn, every second
+        a.update(t, "2026-12", 10, 0.0, [23.5 if i % 2 else 25.5, 1, 1], 25.0, 1000.0)
+        t += 1
+    assert len(a.pop_changes()) <= 2
+    b = Alarms()
+    t = _feed(b, HOLD_S + 2, [23.0, 1, 1])                          # in warning for a while
+    assert b.fuse_level == "warning"
+    b.pop_changes()
+    _feed(b, 3, [30.0, 1, 1], start=t)                              # a jump over the fuse: not at the first reading
+    assert b.fuse_level == "warning"
+
+
+def test_no_fuse_size_means_no_fuse_alarm():
+    a = Alarms()
+    _feed(a, 30, [60, 60, 60], fuse=None)
+    assert a.fuse_level == "ok" and a.fuse_ratio == 0
+
+
+def test_effect_alarm_follows_this_hours_projection_against_the_month_peak():
+    a = Alarms()
+    a.peak_w = 4000.0
+    a.month, a.hour = "2026-12", 10
+    a.update(0.0, "2026-12", 10, 0.0, [1, 1, 1], 25, 1000.0)
+    t = 0.0
+    for minute in range(1, 31):                                     # half an hour at 6 kW: the hour averages 3.5 kW if it then stops, but at 6 kW it projects 6 kW
+        t += 60
+        a.update(t, "2026-12", 10, float(minute), [8, 8, 8], 25, 6000.0)
+    assert a.effect_level == "alarm" and a.projected_w > 4000
+    assert a.pop_changes()[-1][0] in ("fuse", "effect")
+    t += 60
+    for minute in range(31, 59):                                    # a calm rest of the hour
+        t += 60
+        a.update(t, "2026-12", 10, float(minute), [1, 1, 1], 25, 500.0)
+    a.update(t + 60, "2026-12", 11, 0.0, [1, 1, 1], 25, 500.0)      # the hour closes: it was the month's new peak
+    assert a.peak_w > 2000
+
+
+def test_effect_alarm_needs_a_limit_and_five_minutes_and_uses_your_own_limit_when_set():
+    a = Alarms()
+    a.update(0.0, "2026-12", 10, 0.0, [1, 1, 1], 25, 9000.0)
+    for minute in range(1, 4):
+        a.update(minute * 60.0, "2026-12", 10, float(minute), [1, 1, 1], 25, 9000.0)
+    assert a.effect_level == "ok"                                   # no peak yet and under five minutes
+    a.effect_limit_w = 5000.0
+    for minute in range(4, 8):
+        a.update(minute * 60.0, "2026-12", 10, float(minute), [1, 1, 1], 25, 9000.0)
+    assert a.effect_level == "alarm" and a.limit_w == 5000.0
+    a.update(9 * 60.0, "2027-01", 0, 9.0, [1, 1, 1], 25, 100.0)     # a new month starts from zero
+    assert a.month == "2027-01" and a.peak_w == 0.0
+
+
+def test_dump_and_load_keep_the_peak_and_the_settings():
+    a = Alarms()
+    a.peak_w, a.month, a.warn_pct, a.effect_limit_w = 4321.0, "2026-12", 85.0, 6000.0
+    b = Alarms()
+    b.load(a.dump())
+    assert (b.peak_w, b.month, b.warn_pct, b.effect_limit_w) == (4321.0, "2026-12", 85.0, 6000.0)
+
+
+async def test_alarm_entities_exist_fire_events_and_the_settings_are_hidden_from_the_device_view(hass, mock_han, tmp_path):
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    reg = er.async_get(hass)
+    ids = {e.unique_id.removeprefix(entry.entry_id + "_"): e for e in er.async_entries_for_config_entry(reg, entry.entry_id)}
+    for key in ("alarm_fuse", "alarm_effect", "setting_alarm_warn_pct", "setting_alarm_effect_limit_w"):
+        assert key in ids, key
+    assert hass.states.get(ids["alarm_fuse"].entity_id).state == "off"
+    events = []
+    hass.bus.async_listen("cozify_han_dev_alarm", lambda ev: events.append(ev.data))
+    rt = hass.data[DOMAIN][f"alarms_{entry.entry_id}"]
+    rt.alarms._set("fuse", "fuse_level", "alarm", {"phase_a": 26.0, "fuse_a": 25.0, "percent": 104})
+    rt.coordinator.data = {**(rt.coordinator.data or {}), "realtime": {"i": [26, 1, 1], "pi": [100]}, "config": {"m": {"f": 25}}}
+    rt._on_update()
+    await hass.async_block_till_done()
+    assert hass.states.get(ids["alarm_fuse"].entity_id).state == "on"
+    assert hass.states.get(ids["alarm_fuse"].entity_id).attributes["fuse_a"] == 25
+    # the settings are edited on the dashboard only: hidden in the device view, still there for the dashboard and automations
+    for key in ("setting_alarm_warn_pct", "setting_appliance_learning", "setting_price_margin", "setting_share"):
+        assert ids[key].hidden_by is not None, key
+        assert ids[key].disabled_by is None, key
+    await hass.services.async_call("number", "set_value", {"entity_id": ids["setting_alarm_effect_limit_w"].entity_id, "value": 6.5}, blocking=True)
+    assert rt.alarms.effect_limit_w == 6500.0
+
+
+def test_a_restart_mid_hour_and_a_gap_do_not_hide_a_real_peak_and_a_repeated_hour_makes_no_fake_peak():
+    a = Alarms()
+    a.peak_w = 3000.0
+    a.month = "2026-12"
+    t0 = 40 * 60.0                                                  # started at :40, steady 2.9 kW
+    for i in range(0, 600, 5):
+        a.update(t0 + i, "2026-12", 10, 0.0, [1, 1, 1], 25, 2900.0)
+    assert 2700 < a.projected_w < 3100 and a.hour_avg_w > 2800     # not halved by the unread part of the hour
+    b = Alarms()
+    t = 3 * 3600.0
+    for i in range(0, 1800, 5):                                     # the clock hour 03:xx comes a second time (autumn)
+        b.update(t + i, "2026-10", 3, i / 60.0, [1, 1, 1], 25, 2000.0)
+    for i in range(0, 1800, 5):
+        b.update(t + 1800 + i, "2026-10", 3, i / 60.0, [1, 1, 1], 25, 2000.0)
+    b.update(t + 3600, "2026-10", 3, 0.0, [1, 1, 1], 25, 2000.0)
+    assert 1900 <= b.peak_w <= 2100                                 # 2 kW, not 60 kW

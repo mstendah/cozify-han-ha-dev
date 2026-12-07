@@ -4,6 +4,25 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.34.0 – 2026-12-07
+
+**Alarms for the main fuse and the effect tariff, and settings in one place.**
+- **Fuse overload:** a phase that carries more than the set share (90 % by default) of the main fuse for 10 seconds gives a warning, and at 100 % an alarm.
+- **Effect tariff alarm:** warns when the average power of the current hour is heading above this month's highest hour (or above a limit you set).
+- They show as two alarm sensors and as a red card at the top of the Overview, only while one is on. Every change also fires the event `cozify_han_dev_alarm`, so a notification can be sent with an automation. The limits are set on the Settings tab.
+- **One place for settings:** the settings that are on the dashboard's Settings tab are no longer listed again in the device view.
+
+**Do I need to do anything?** No. To get a notification on your phone, make an automation that starts on the alarm sensors or on the event.
+
+<details>
+<summary>Technical details</summary>
+
+- `alarms.py` (logic with hold times, hysteresis, hour accounting by the clock, month peak kept in `.storage`), `alarm_entities.py` (`binary_sensor` Fuse Overload and Effect Tariff Alarm, `number` Alarm Warning Level and Effect Tariff Limit, the event). Reviewed by an independent Opus agent; its findings (DST hour, restart mid-hour, flapping, stale readings, entity lifecycle) are fixed and tested.
+- The setting entities (`*_setting_*`) are hidden in the entity registry once per entity (`hidden_once`), still available to the dashboard and automations.
+- Dashboard: alarm cards on the Overview (conditional) and an Alarms section on the Settings tab. Tests: 249 and 714 templates.
+
+</details>
+
 ## 1.33.3 – 2026-12-07
 
 **The question about an unknown event is easier to answer.** The buttons (the suggested names, Ask me later, Never ask about this) now come right under the details of the event, so you see the data while you decide. The free form for another name comes after them, with make and model side by side so it takes less room.

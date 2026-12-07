@@ -27,11 +27,14 @@ async def async_setup_entry(hass, entry, async_add_entities):
         return
     coordinator, info = pair
     async_add_entities([OptionNumber(coordinator, entry, info, hass.config.currency, *row) for row in SETTINGS])
+    from .alarm_entities import alarm_numbers, async_alarm_runtime
+    async_add_entities(alarm_numbers(coordinator, entry, info, await async_alarm_runtime(hass, entry, coordinator)))
 
 
 class OptionNumber(CozifyBaseEntity, NumberEntity):
     """A number setting of the integration. Changing it reloads the integration once, like in Configure."""
 
+    _attr_entity_registry_visible_default = False     # edited on the dashboard's Settings tab, not in the device view
     _attr_should_poll = False
     _attr_entity_category = EntityCategory.CONFIG
     _attr_mode = NumberMode.BOX

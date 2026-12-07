@@ -3,6 +3,10 @@
  "sv": {
   "Active Appliances": "Aktiva apparater",
   "Advanced Dashboard": "Avancerad dashboard",
+  "Fuse Overload": "Säkringsöverlast",
+  "Effect Tariff Alarm": "Effektavgiftslarm",
+  "Alarm Warning Level": "Larmnivå för varning",
+  "Effect Tariff Limit": "Effektavgiftsgräns",
   "Shared Library": "Delat bibliotek",
   "Share My Appliances": "Dela mina apparater",
   "Live Stream": "Direktström",
@@ -110,6 +114,10 @@
  "fi": {
   "Active Appliances": "Käynnissä olevat laitteet",
   "Advanced Dashboard": "Edistynyt dashboard",
+  "Fuse Overload": "Sulakkeen ylikuorma",
+  "Effect Tariff Alarm": "Tehomaksuhälytys",
+  "Alarm Warning Level": "Hälytyksen varoitustaso",
+  "Effect Tariff Limit": "Tehomaksun raja",
   "Shared Library": "Jaettu kirjasto",
   "Share My Appliances": "Jaa laitteeni",
   "Live Stream": "Suora virta",
