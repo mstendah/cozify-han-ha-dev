@@ -219,6 +219,27 @@
       "measured": null,
       "src": "Panasonic, TZ super-compact R32 specifications (aircon.panasonic.eu) and product information sheet for multi-split combinations with CS-TZ25WKEW (ptc.panasonic.eu, download 144332)",
       "confirmed": "family"
+    },
+    {
+      "id": "panasonic_cs_nz25vke",
+      "brand": "Panasonic",
+      "model": "CS-NZ25VKE",
+      "aliases": [
+        "CS-NZ25VKE",
+        "CU-NZ25VKE",
+        "NZ25VKE",
+        "CS-NZ25YKE",
+        "CU-NZ25YKE",
+        "NZ25YKE",
+        "CS-NZ25"
+      ],
+      "kind": "air_heat_pump",
+      "base": "heatpump_compressor",
+      "phases": 1,
+      "facts": "Wall-mounted NZ Etherea for the Nordic climate, 2.5 kW class, R32, single split with its own outdoor unit (CU-NZ25). The figures are those of the later NZ25YKE: it heats 3.4 kW (0.85-6.5) and draws 0.17-1.78 kW when heating; a year of cooling is about 109 kWh on the energy label.",
+      "measured": null,
+      "src": "Panasonic, NZ25YKE Etherea Inverter+ R32 specifications (aircon.panasonic.eu, model cs-nz25yke-cu-nz25yke); the VKE generation is named in Panasonic operating instructions ACXF55-24700 (2019)",
+      "confirmed": "family"
     }
   ],
   "_fields": {
