@@ -820,8 +820,10 @@ function detailSection(e, l) {
     cards.push({ type: "conditional", conditions: [picked], card: { type: "vertical-stack", cards: [
       only(luxButton({ name: T(l, "fix_confirm"), icon: "mdi:check-decagram", rgb: "102,187,106", tap_action: press(e.nilm_confirm) }), `${src} === 'recognised'`),
       ...(e.nilm_edit_name ? [{ type: "conditional", conditions: [{ condition: "state", entity: e.nilm_edit_name, state_not: "unavailable" }],
-        card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_edit_name, name: T(l, "fix_new") },
-          ...(e.nilm_edit_make ? [{ entity: e.nilm_edit_make, name: T(l, "fix_make") }] : []),
+        card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_edit_name, name: T(l, "fix_new") }] } }] : []),
+      // make and model can be added to every appliance, also one that cannot be renamed (seen in its own temperature)
+      ...(e.nilm_edit_make ? [{ type: "conditional", conditions: [{ condition: "state", entity: e.nilm_edit_make, state_not: "unavailable" }],
+        card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_edit_make, name: T(l, "fix_make") },
           ...(e.nilm_edit_model ? [{ entity: e.nilm_edit_model, name: T(l, "fix_model") }] : [])] } }] : []),
       ...(e.nilm_edit_type ? [{ type: "conditional", conditions: [{ condition: "state", entity: e.nilm_edit_type, state_not: "unavailable" }],
         card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_edit_type, name: T(l, "fix_type") }] } }] : []),
@@ -829,7 +831,7 @@ function detailSection(e, l) {
         card: { type: "entities", show_header_toggle: false, entities: [{ entity: e.nilm_edit_type_custom, name: T(l, "fix_type_custom") }] } }] : []),
       ...(e.nilm_edit_make ? [full({ type: "markdown", text_only: true, content: `<font color="gray">${T(l, "fix_hint")}</font>` })] : []),
       { type: "grid", columns: 2, square: false, cards: [
-        only(luxButton({ name: T(l, "fix_rename"), icon: "mdi:rename", rgb: "77,182,172", tap_action: press(e.nilm_rename) }), `(${mine} || ${src} === 'measured')`),
+        only(luxButton({ name: T(l, "fix_rename"), icon: "mdi:rename", rgb: "77,182,172", tap_action: press(e.nilm_rename) }), `(${mine} || ${src} === 'measured' || ${src} === 'derived')`),
         only(luxButton({ name: T(l, "fix_remove"), icon: "mdi:delete-outline", rgb: "239,83,80", tap_action: press(e.nilm_forget, T(l, "fix_remove_q")) }), `${src} === 'named'`),
         only(luxButton({ name: T(l, "fix_wrong"), icon: "mdi:close-octagon-outline", rgb: "239,83,80", tap_action: press(e.nilm_forget, T(l, "fix_wrong_q")) }), `${src} === 'recognised'`)] }] } });
   }

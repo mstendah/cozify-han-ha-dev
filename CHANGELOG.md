@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.32.4 – 2026-12-07
+
+**Make and model for every appliance.** An appliance that is seen in its own temperature (a fridge or freezer) can be given make, model and type too. Before, its card only had the type, and no Save button.
+
+**Do I need to do anything?** No. Refresh the dashboard page after the update.
+
+<details>
+<summary>Technical details</summary>
+
+- `frontend/cozify-han-dev-strategy.js`: the make and model rows are their own conditional card (shown whenever the appliance is picked), no longer inside the name card that is hidden for appliances that cannot be renamed; the Save button is also shown for them. Tests: 219 and 666 templates.
+
+</details>
+
 ## 1.32.3 – 2026-12-07
 
 **Text no longer cut off on a phone.** The descriptions on the Settings tab wrap onto a second line instead of being cut, and the two labels in "Where it went" are short again ("Always on" and "Unrecognised") so that they fit next to the chart.
