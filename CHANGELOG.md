@@ -4,6 +4,20 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.23.3 – 2026-12-07
+
+On the Cost tab the charts for *Month* and *Year* could stay on "loading" for ever after the period was changed. They now start properly. The browser also always gets the current version of the tab's shared file after an update.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `kostnad_standard.js`: each period's chart is wrapped in a `vertical-stack` inside its conditional card. An apexcharts-card placed directly in a conditional card was left with its update flag set and no chart when the condition became true while it was fetching.
+- The strategy imports `kostnad_standard.js` with its own `?v=<version>`; a plain relative import was served from the browser's cache after an update.
+
+</details>
+
 ## 1.23.2 – 2026-12-07
 
 The Cost tab after its first day in use.
