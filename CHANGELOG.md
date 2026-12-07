@@ -4,6 +4,20 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.24.1 – 2026-12-07
+
+**A quiet fix in the log.** When the integration was reloaded after Home Assistant had started, the log showed an error "Unable to remove unknown job listener". It did no harm, but it is gone now.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- The one-time listener for `homeassistant_started` (history backfill) is removed by Home Assistant when it fires; the unload step removed it a second time. `listen_once_safe` in `sensor.py` returns a remover that is safe after the event.
+- Tests: 186 (two new in `tests/test_listen_once.py`).
+
+</details>
+
 ## 1.24.0 – 2026-12-07
 
 **English, Swedish and Finnish all the way.** English is the default. With Home Assistant set to Swedish or Finnish, the names of the sensors and controls are now in that language too, like the setup pages, the repair notices and the dashboard already were. The dashboard follows the language of the person looking at it.
