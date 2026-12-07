@@ -79,6 +79,7 @@
           "appliance_context_entities": "Vihjeitä antavat laitteet (kytkimet, pistorasiat, anturit)",
           "appliance_auto_hints": "Käytä talon laitteita automaattisesti (kytkimet, pistorasiat, latauslaitteet, lämpöpumput, lämpötilat)",
           "appliance_exclude_entities": "Pois jätettävät laitteet",
+          "entity_names": "Entiteettien nimet",
           "ai_task_entity": "Oma tekoälypalvelusi (valinnainen)",
           "language_model_url": "Oma kielimalli: palvelimen osoite (valinnainen)",
           "language_model_name": "Oma kielimalli: mallin nimi (valinnainen)"
@@ -87,6 +88,7 @@
           "prefer_sse": "Lukee mittaukset laitteen Server-Sent Events -virrasta (GET /sse). Jos laiteohjelmistossa ei ole /sse-päätettä tai virta katkeaa, integraatio jatkaa kyselyllä kuten ennenkin.",
           "appliance_auto_hints": "Tehoanturit vähennetään HAN-lukemista, kun niiden vaiheet ovat selvillä, ja ne nimeävät tapahtumat suoraan. Kytkimet, lämpöpumput ja lämpötilan muutokset toimivat vihjeinä ja nimeävät tapahtumat itse, kun ne ovat osuneet samanlaiseen tapahtumaan tarpeeksi usein. Kaikki pysyy paikallisena.",
           "appliance_exclude_entities": "Esimerkiksi toinen koko talon mittari, joka peittäisi kaiken.",
+          "entity_names": "Antureiden ja muiden entiteettien nimet. Entiteettien tunnisteet pysyvät samoina kummallakin valinnalla.",
           "ai_task_entity": "Valitse Home Assistantin AI Task, joka auttaa ymmärtämään kuvaamasi laitteet. Palvelulle lähtee vain laitteesta kirjoittamasi teksti (nimi, merkki, malli, teksti), ei muuta. Pilvipalvelun kanssa ne lähtevät kodistasi. Jätä tyhjäksi, niin kaikki pysyy paikallisena.",
           "language_model_url": "Paikallisen, OpenAI-muotoa puhuvan kielimallipalvelimen osoite (esimerkiksi llama-server tai Ollama), kuten http://192.168.1.20:8080. Käytössä, kun AI Taskia ei ole valittu. Palvelimelle lähtee vain laitteesta kirjoittamasi teksti. Jätä tyhjäksi, niin se on pois päältä."
         }
@@ -450,6 +452,12 @@
         "today": "Tänään",
         "day": "Viimeisen 24 tunnin aikana",
         "week": "Viimeisen viikon aikana"
+      }
+    },
+    "entity_names": {
+      "options": {
+        "english": "Englanti",
+        "language": "Home Assistantin kieli"
       }
     }
   }

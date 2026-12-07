@@ -79,6 +79,7 @@
           "appliance_context_entities": "Devices that give hints (switches, plugs, sensors)",
           "appliance_auto_hints": "Use devices around the house automatically (switches, plugs, chargers, heat pumps, temperatures)",
           "appliance_exclude_entities": "Devices to leave out",
+          "entity_names": "Entity names",
           "ai_task_entity": "Your own AI service (optional)",
           "language_model_url": "Own language model: server address (optional)",
           "language_model_name": "Own language model: model name (optional)"
@@ -87,6 +88,7 @@
           "prefer_sse": "Uses the HAN's server-sent events (GET /sse) for the readings. If the firmware has no /sse or the stream stops, the integration polls as before.",
           "appliance_auto_hints": "Power sensors are subtracted from the HAN readings once it is clear which phases they use, and name cycles directly. Switches, heat pumps and temperature trends become hints, and name cycles automatically once they have matched the same kind of cycle often enough. Everything stays local.",
           "appliance_exclude_entities": "For example a second whole-house meter, which would hide everything.",
+          "entity_names": "Names of the sensors and other entities. Entity ids stay the same either way.",
           "ai_task_entity": "Pick an AI Task from Home Assistant to help understand the appliances you describe. Only the words you write about an appliance (name, brand, model, text) are sent to that service, nothing else. With a cloud service they leave your home. Leave empty to keep everything local.",
           "language_model_url": "The address of a local language model server that speaks the OpenAI format (for example llama-server or Ollama), such as http://192.168.1.20:8080. Used when no AI Task is picked. Only the words you write about an appliance are sent, to that server. Leave empty to keep it off."
         }
@@ -450,6 +452,12 @@
         "today": "Today",
         "day": "Within the last 24 hours",
         "week": "Within the last week"
+      }
+    },
+    "entity_names": {
+      "options": {
+        "english": "English",
+        "language": "Home Assistant's language"
       }
     }
   }

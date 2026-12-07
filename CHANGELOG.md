@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.35.0 – 2026-12-07
+
+**You choose the language of the entity names, as in the official 1.1.1 release candidate.**
+
+Entity names are either English or in Home Assistant's language (Finnish, Swedish or English; any other language gives English names). A Cozify HAN added before this version keeps English names; a new one follows Home Assistant's language.
+
+**Do I need to do anything?** No. To change the choice open **Configure → General → Entity names**. Entity ids, history and automations stay the same either way.
+
+<details>
+<summary>Technical details</summary>
+
+- New option `entity_names` (`english` or `language`); the config entry moves to minor version 2 and an older entry gets `english` unless the option is already set.
+- Merged from the official hotfix branch (1.1.1-rc1) with the names converted to the dev domain; tests added from there.
+
+</details>
+
 ## 1.34.0 – 2026-12-07
 
 **Alarms for the main fuse and the effect tariff, and settings in one place.**

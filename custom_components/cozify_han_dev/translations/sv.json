@@ -79,6 +79,7 @@
           "appliance_context_entities": "Enheter som ger ledtrådar (brytare, uttag, sensorer)",
           "appliance_auto_hints": "Använd husets enheter automatiskt (brytare, uttag, laddare, värmepumpar, temperaturer)",
           "appliance_exclude_entities": "Enheter att utesluta",
+          "entity_names": "Entitetsnamn",
           "ai_task_entity": "Din egen AI-tjänst (valfritt)",
           "language_model_url": "Egen språkmodell: serveradress (valfritt)",
           "language_model_name": "Egen språkmodell: modellnamn (valfritt)"
@@ -87,6 +88,7 @@
           "prefer_sse": "Läser mätvärdena från mätarens Server-Sent Events (GET /sse). Om firmwaren saknar /sse eller strömmen stannar pollar integrationen som förut.",
           "appliance_auto_hints": "Effektsensorer dras av från HAN-värdena när det är klart vilka faser de använder, och namnger cykler direkt. Brytare, värmepumpar och temperaturtrender blir ledtrådar och namnger cykler själva när de har sammanfallit med samma slags cykel tillräckligt ofta. Allt stannar lokalt.",
           "appliance_exclude_entities": "Till exempel en andra mätare för hela huset, som annars skulle dölja allt.",
+          "entity_names": "Namnen på sensorerna och de andra entiteterna. Entitets-id:n förblir desamma oavsett val.",
           "ai_task_entity": "Välj en AI Task från Home Assistant som hjälper till att förstå apparaterna du beskriver. Bara orden du skriver om en apparat (namn, märke, modell, text) skickas till tjänsten, inget annat. Med en molntjänst lämnar de ditt hem. Lämna tomt för att hålla allt lokalt.",
           "language_model_url": "Adressen till en lokal språkmodellserver i OpenAI-format (till exempel llama-server eller Ollama), som http://192.168.1.20:8080. Används när ingen AI Task är vald. Bara orden du skriver om en apparat skickas, till den servern. Lämna tomt för att hålla den avstängd."
         }
@@ -450,6 +452,12 @@
         "today": "I dag",
         "day": "Inom de senaste 24 timmarna",
         "week": "Inom den senaste veckan"
+      }
+    },
+    "entity_names": {
+      "options": {
+        "english": "Engelska",
+        "language": "Home Assistants språk"
       }
     }
   }
