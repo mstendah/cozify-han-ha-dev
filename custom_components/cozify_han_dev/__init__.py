@@ -22,6 +22,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from .nilm.signatures import load_models
     await hass.async_add_executor_job(load_models)      # the catalogues are read once, outside the event loop
     await hass.async_add_executor_job(describe._words)
+    from . import names
+    await hass.async_add_executor_job(names.load)
     from .report import async_setup_report
     async_setup_report(hass)    # report a problem: the mail and file are prepared here, sent by the user
     await async_setup_nilm(hass, entry)

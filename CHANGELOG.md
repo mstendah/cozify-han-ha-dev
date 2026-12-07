@@ -4,6 +4,26 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.24.0 – 2026-12-07
+
+**English, Swedish and Finnish all the way.** English is the default. With Home Assistant set to Swedish or Finnish, the names of the sensors and controls are now in that language too, like the setup pages, the repair notices and the dashboard already were. The dashboard follows the language of the person looking at it.
+
+**A note about support.** The integration now says, on its setup and Configure pages, on the Diagnostics view and in the README, that it is not covered by the professional support of Cozify: it is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development.
+
+**Do I need to do anything?** No. Entity ids do not change, so automations and dashboards keep working.
+
+<details>
+<summary>Technical details</summary>
+
+- `entity_names.json` has the Swedish and Finnish names (87 of them); `CozifyBaseEntity.name` gives the name for `hass.config.language`, English when there is no translation. `suggested_object_id` is the English name, so a new installation gets the same entity ids in every language.
+- Home Assistant has one language for entity names (the system language); only the dashboard can follow each user.
+- The log messages that were in Finnish are in English.
+- The note is the text `disclaimer` of the dashboard and is added to the descriptions of the steps `user`, `init` and `report`.
+- A test checks that every text exists in all three languages, in the translation files and in the dashboard.
+- Tests: 184.
+
+</details>
+
 ## 1.23.4 – 2026-12-07
 
 - **The sensors no longer blink "unavailable".** A meter that several things read at once does not always answer in time. One missed reading used to make every sensor unavailable for a moment; now the earlier values are kept for up to a minute.

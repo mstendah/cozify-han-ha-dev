@@ -28,6 +28,8 @@ All in appliance learning (still off by default); the core sensors, discovery, p
 - **Test device** option, and reminders under Settings → Repairs.
 - **Knowledge is data**: kinds of appliances (`nilm/library/seed.json`) and known models (`nilm/library/models.json`, ten entries so far, each with its source) carry what the learning knows; a new model is a row of data checked against the manufacturer's documentation, not code.
 - **One load, counted once**: devices whose power or energy moves together to the same value (indoor units of one multi-split heat pump, a car and its charger) are one appliance. A heat pump's own estimate is corrected to what the meter sees.
+- **Three languages**: English by default; Swedish and Finnish for the pages, the repair notices, the entity names and the dashboard. Entity ids are the same in every language.
+- **A note about support** on the setup and Configure pages, the Diagnostics view and in the README: not covered by the professional support of Cozify, a contribution to the ecosystem supported on a best-effort basis, open to the community.
 - **Cost tab**: a period picker (today, 24 h, 7 d, month, year) that the total and every chart follow, with new cost and energy sensors for the last 24 hours, the last 7 days and this year (`partial` until the history covers the window).
 - **Report a problem**: *Configure → Report a problem* prepares a finished mail to support@cozify.fi with the data needed to find the fault, sent by the user from their own mail app. The mail is plain text from top to bottom (a summary, the lists behind it and the latest events); a report file has all the details. Nothing is sent by the integration, and no serial number, address, Wi-Fi name, key, entity id or room name is included. The subject is `Cozify HAN HomeAssistant: <area> (<version>)`. See `docs/PROBLEM_REPORT.md` and `docs/PROBLEM_REPORT_STANDARD.md` (shared with the Cozify HUB integration).
 - **Hints must be possible**: a device that changed together with the consumption is only counted as a hint when its name allows it; a fridge thermometer is never a hint for a 6 kW three-phase step.
@@ -46,7 +48,7 @@ Nothing is renamed and no history is lost when upgrading from 1.0.14:
 
 ## Testing
 
-- 181 automated tests (pytest-homeassistant-custom-component): config flow and discovery, caching, SSE parsing, reconnect and fallback, price sensor, price and cost with the tariff guide, appliance learning, history learning with the recorder, naming entities, the dashboard websocket command, and the 1.0.14 compatibility check.
+- 184 automated tests (pytest-homeassistant-custom-component): config flow and discovery, caching, SSE parsing, reconnect and fallback, price sensor, price and cost with the tariff guide, appliance learning, history learning with the recorder, naming entities, the dashboard websocket command, and the 1.0.14 compatibility check.
 - New workflow `.github/workflows/tests.yml` runs them on every push and pull request, next to the existing hassfest and HACS validation.
 - In daily use on a real installation (firmware 1.0.1.17, three phases, two EV chargers, sauna, heat pumps) since November 2026.
 

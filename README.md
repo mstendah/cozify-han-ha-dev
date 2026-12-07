@@ -1,5 +1,9 @@
 # Cozify HAN (dev)
 
+> **Support.** This integration is not covered by the professional support of Cozify. It is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development. Problems can be reported from the integration itself (*Configure → Report a problem*) or as an issue on GitHub; pull requests are welcome.
+
+**Languages.** English is the default. With Home Assistant set to Swedish or Finnish, the setup and option pages, the repair notices, the entity names and the dashboard are in that language (the dashboard follows the language of the user who looks at it). Entity ids are the same in every language.
+
 **This is a development copy of the [official Cozify HAN integration](https://github.com/cozify/han-home-assistant)** with extra features under test (currently: the electricity price sensor and experimental appliance learning). It uses its own integration domain `cozify_han_dev` and directory `custom_components/cozify_han_dev`, so it can be installed side by side with the official integration. Entities are named `Cozify HAN Dev ...` (for example `sensor.cozify_han_dev_current_electricity_price`) and the device is shown as "... (dev)". Add it from Settings -> Devices & services -> Add integration -> "Cozify HAN (dev)". Both integrations poll the HAN, so you may want to remove one when you are done testing.
 
 Current version: **1.11.0** (based on the official 1.0.14). See [CHANGELOG.md](CHANGELOG.md) for what is new in each version.

@@ -26,6 +26,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import async_timeout
 
 from .const import DEFAULT_PREFER_SSE, DOMAIN
+from .names import local as local_name
 from .stream import HanStream
 from .config_flow import unique_id_from_info
 
@@ -74,7 +75,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
                     break
         except Exception as err:
             if attempt == 2:
-                _LOGGER.warning("Laitetietojen haku epäonnistui alustuksessa: %s", err)
+                _LOGGER.warning("Could not read the device information at start: %s", err)
             else:
                 await asyncio.sleep(2)
 
@@ -116,7 +117,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             else:
                 price_cache["data"] = {}
         except Exception as err:
-            _LOGGER.debug("Hintatietojen haku epäonnistui: %s", err)
+            _LOGGER.debug("Could not read the prices: %s", err)
             price_cache["data"] = {}
         return price_cache["data"]
 
@@ -150,7 +151,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             if r_meter_id.status == 200:
                 meter_id = await r_meter_id.json()
         except Exception as err:
-            _LOGGER.debug("Mittarin identity-haku epäonnistui: %s", err)
+            _LOGGER.debug("Could not read the meter identity: %s", err)
         slow_cache["data"] = {"config": config, "status": status, "meter_id": meter_id}
         slow_cache["fetched"] = monotonic()
         return slow_cache["data"]
@@ -194,8 +195,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 _LOGGER.debug("No answer from the meter (%s in a row), keeping the earlier values: %r",
                               missed["count"], err)
                 return earlier
-            _LOGGER.error("Datan haku epäonnistui: %s", err or type(err).__name__)
-            raise UpdateFailed(f"Yhteysvirhe laitteeseen: {err or type(err).__name__}")
+            _LOGGER.error("Could not read the meter: %s", err or type(err).__name__)
+            raise UpdateFailed(f"No connection to the device: {err or type(err).__name__}")
 
     coordinator = None
 
@@ -342,6 +343,17 @@ class CozifyBaseEntity(CoordinatorEntity):
         super().__init__(coordinator)
         self._entry = entry
         self._device_info_data = device_info_data or {}
+
+    @property
+    def name(self):
+        """The name in the language of Home Assistant (English, Swedish or Finnish)."""
+        english = getattr(self, "_attr_name", None)
+        return local_name(english, self.hass.config.language) if self.hass is not None else english
+
+    @property
+    def suggested_object_id(self):
+        """Entity ids come from the English name in every language, so documents and automations fit everyone."""
+        return getattr(self, "_attr_name", None)
 
     @property
     def device_info(self):
