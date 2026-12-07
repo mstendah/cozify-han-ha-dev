@@ -4,6 +4,26 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.22.3 – 2026-12-07
+
+**You can read what a problem report sends.** The mail now has a summary in plain text: the meter and its firmware, how the readings arrive, today's consumption, your appliances, the household answers and the latest warnings. The block at the end is the same data, complete and packed so that it fits in a mail, and the report file shows all of it in readable form.
+
+Also: the meter's wired network address is left out of the report (it was sent as 0.0.0.0 from a meter on Wi-Fi, and would have been the real address on a wired one), and the English heading beside the period picker, which was cut on a phone, is now "Where it went".
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `report.summary()` builds the text from the same JSON as the block, so names are hidden in both when the user turns them off. The mail tries 60, 30, 12 and 0 events as before, now with the summary counted in.
+- The file has the block and then the same JSON indented, under "The same data, readable".
+- Private meter values are matched whatever their case, and any key ending in `ip` is left out (`conf_ethIp`).
+- `docs/PROBLEM_REPORT_STANDARD.md` is now version 2.
+- Dashboard strategy: the text `flow_title` in English.
+- Tests: 171.
+
+</details>
+
 ## 1.22.2 – 2026-12-07
 
 *Where the electricity went* has a period picker: today, the last 7 days or this month. Three small buttons sit beside the heading, so the view is no longer than before.
