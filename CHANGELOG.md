@@ -20,6 +20,7 @@ Each version starts with a short summary and the answer to "Do I need to do anyt
 - The log messages that were in Finnish are in English.
 - The note is the text `disclaimer` of the dashboard and is added to the descriptions of the steps `user`, `init` and `report`.
 - A test checks that every text exists in all three languages, in the translation files and in the dashboard.
+- Catalogue: Panasonic CS-NZ25VKE (single split) added; the misspelt alias of CS-TZ25WKEW removed.
 - Tests: 184.
 
 </details>
