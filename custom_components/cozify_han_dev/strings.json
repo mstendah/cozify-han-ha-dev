@@ -238,16 +238,29 @@
         "name": "Event to name"
       },
       "nilm_category": {
-        "name": "Appliance category",
+        "name": "Appliance type",
         "state": {
-          "other": "Other",
-          "heating": "Heating",
-          "sauna": "Sauna",
-          "kitchen": "Kitchen",
-          "laundry": "Laundry",
-          "cooling": "Fridge or freezer",
-          "water": "Water heater",
-          "ev": "Electric car"
+          "washing_machine": "Washing machine",
+          "tumble_dryer": "Tumble dryer",
+          "dishwasher": "Dishwasher",
+          "oven": "Oven",
+          "hob": "Hob",
+          "microwave_oven": "Microwave oven",
+          "refrigerator": "Refrigerator",
+          "freezer": "Freezer",
+          "coffee_machine": "Coffee machine",
+          "kettle": "Kettle",
+          "toaster": "Toaster",
+          "sauna_heater": "Sauna heater",
+          "ev_charger": "EV charger",
+          "air_heat_pump": "Air heat pump",
+          "water_heater": "Water heater",
+          "floor_heating": "Floor heating",
+          "electric_heater": "Electric heater",
+          "tv": "TV",
+          "computer": "Computer",
+          "vacuum_cleaner": "Vacuum cleaner",
+          "other": "Other (type it below)"
         }
       },
       "nilm_edit": {
@@ -274,14 +287,27 @@
       "nilm_edit_type": {
         "name": "Appliance type",
         "state": {
-          "other": "Other",
-          "heating": "Heating",
-          "sauna": "Sauna",
-          "kitchen": "Kitchen",
-          "laundry": "Laundry",
-          "cooling": "Fridge or freezer",
-          "water": "Water heater",
-          "ev": "Electric car"
+          "washing_machine": "Washing machine",
+          "tumble_dryer": "Tumble dryer",
+          "dishwasher": "Dishwasher",
+          "oven": "Oven",
+          "hob": "Hob",
+          "microwave_oven": "Microwave oven",
+          "refrigerator": "Refrigerator",
+          "freezer": "Freezer",
+          "coffee_machine": "Coffee machine",
+          "kettle": "Kettle",
+          "toaster": "Toaster",
+          "sauna_heater": "Sauna heater",
+          "ev_charger": "EV charger",
+          "air_heat_pump": "Air heat pump",
+          "water_heater": "Water heater",
+          "floor_heating": "Floor heating",
+          "electric_heater": "Electric heater",
+          "tv": "TV",
+          "computer": "Computer",
+          "vacuum_cleaner": "Vacuum cleaner",
+          "other": "Other (type it below)"
         }
       }
     },
@@ -303,6 +329,12 @@
       },
       "nilm_edit_model": {
         "name": "Appliance model"
+      },
+      "nilm_type_custom": {
+        "name": "Other type"
+      },
+      "nilm_edit_type_custom": {
+        "name": "Other type"
       }
     },
     "button": {

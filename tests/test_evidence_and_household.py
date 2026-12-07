@@ -357,8 +357,8 @@ async def test_make_model_and_type_are_edited_in_one_card_without_reloading(hass
                     "Washer", "other")
     await rt.async_appliances_changed()
     rt.async_pick_edit("Washer")                      # the fields come filled in
-    assert rt.editing["new"] == "Washer" and rt.editing["make"] == "" and rt.editing["type"] == "other"
-    rt.async_edit(make="Miele", model="WMH 121 WPS", type="laundry", new="Washing machine")
+    assert rt.editing["new"] == "Washer" and rt.editing["make"] == "" and rt.editing["type"] == "washing_machine"
+    rt.async_edit(make="Miele", model="WMH 121 WPS", type="washing_machine", new="Washing machine")
     reloaded = []
     hass.config_entries.async_reload = lambda *_a, **_k: reloaded.append(1)
     await rt.async_edit_apply("rename")
@@ -368,4 +368,18 @@ async def test_make_model_and_type_are_edited_in_one_card_without_reloading(hass
     assert rt.appliances()["Washing machine"] == "laundry"
     assert not reloaded                               # saving never reloads the integration
     rt.async_pick_edit("Washing machine")             # and what was typed comes back
-    assert (rt.editing["make"], rt.editing["model"], rt.editing["type"]) == ("Miele", "WMH 121 WPS", "laundry")
+    assert (rt.editing["make"], rt.editing["model"], rt.editing["type"]) == ("Miele", "WMH 121 WPS", "washing_machine")
+
+
+async def test_make_and_model_given_earlier_in_words_fill_the_card_and_a_new_type_is_kept(hass, mock_han, tmp_path):
+    from custom_components.cozify_han_dev import describe
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True, describe.DESCRIBED: [
+        {"name": "Ugn", "model": "", "text": "Siemens HM876GDS6S, ugn med mikrovagsfunktion."}]}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    got = rt.details_of("Ugn")                       # not typed in the fields, but known from the description
+    assert (got["make"], got["model"], got["type"]) == ("Siemens", "HM876GDS6S", "oven")
+    await rt.async_save_details("Ugn", "Siemens", "HM876GDS6S", kind="espresso bar")   # a type of its own
+    assert rt.details_of("Ugn")["type"] == "espresso bar"
+    from custom_components.cozify_han_dev.shared import shared_appliances
+    assert {"brand": "Siemens", "model": "HM876GDS6S", "type": "espresso bar"} in shared_appliances(dict(entry.options))["appliances"]

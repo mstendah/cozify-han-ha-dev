@@ -24,6 +24,7 @@ from homeassistant.util import dt as dt_util, slugify
 from .const import DOMAIN
 from .nilm import Library, Model, NilmEngine, Store
 from .nilm.categories import guess_category
+from .naming import KIND_TYPE, TYPE_KIND, category_of_type, guess_type
 from .nilm.engine import BIG_W
 from . import describe, household
 from .nilm.history import context_changes, context_state, on_spans, resample, to_float
@@ -1025,7 +1026,8 @@ class NilmRuntime:
         ev = self.unknown_event(cycle_id)
         self.naming = {"cycle_id": cycle_id if ev else None,
                        "name": (ev or {}).get("suggestion") or "",
-                       "category": self.naming.get("category", "other"), "make": "", "model": ""}
+                       "category": self.naming.get("category", "other"), "make": "", "model": "",
+                       "type": guess_type((ev or {}).get("suggestion") or "")}
         self._write_naming()
 
     @callback
@@ -1056,42 +1058,64 @@ class NilmRuntime:
 
     @staticmethod
     def _blank_edit() -> dict:
-        return {"name": None, "new": "", "make": "", "model": "", "type": None}
+        return {"name": None, "new": "", "make": "", "model": "", "type": "other"}
 
     def details_of(self, name: str) -> dict:
-        """Make and model the user typed for an appliance (empty when none)."""
+        """Make, model and type of an appliance: what the user typed in the fields, else what the
+        catalogue knows from the description or the household answers (empty when none)."""
+        from .nilm.signatures import find_model
+        none = {"make": "", "model": "", "type": None}
         for item in self.entry.options.get(describe.DESCRIBED) or []:
-            if item.get("name") == name:
-                make = (item.get("brand") or "").strip()
-                model = (item.get("model") or "").strip()
+            if item.get("name") != name:
+                continue
+            make = (item.get("brand") or "").strip()
+            model = (item.get("model") or "").strip()
+            kind = (item.get("type") or "").strip() or None
+            if make or kind:
                 if make and model.lower().startswith(make.lower()):
                     model = model[len(make):].strip()
-                return {"make": make, "model": model}
-        return {"make": "", "model": ""}
+                return {"make": make, "model": model, "type": kind}
+            known = describe.understand(name, describe._all(item), item.get("ai"))["model"]
+            if known:
+                return {"make": known["brand"], "model": known["model"], "type": KIND_TYPE.get(known.get("kind"))}
+        kind = TYPE_KIND.get(guess_type(name))
+        typed = ((self.entry.options.get(household.MODELS) or {}).get(kind) or "").strip() if kind else ""
+        if typed:
+            known = find_model(kind, typed)
+            if known:
+                return {"make": known["brand"], "model": known["model"], "type": KIND_TYPE.get(kind)}
+            return {**none, "model": typed}
+        return none
 
     @callback
     def async_pick_edit(self, name: str | None) -> None:
         """Pick an appliance to change: its name, make, model and type are filled in."""
         if name and name in self.appliances():
-            self.async_edit(name=name, new=name, type=self.appliances().get(name), **self.details_of(name))
+            got = self.details_of(name)
+            got["type"] = got["type"] or guess_type(name)
+            self.async_edit(name=name, new=name, **got)
         else:
-            self.async_edit(name=None, new="", make="", model="", type=None)
+            self.async_edit(name=None, new="", make="", model="", type="other")
 
-    async def async_save_details(self, name: str, make: str, model: str, old: str | None = None) -> None:
+    async def async_save_details(self, name: str, make: str, model: str, old: str | None = None,
+                                 kind: str | None = None) -> None:
         """Keep make and model of an appliance with the user's own descriptions. No reload: only
         what the learning reads is refreshed."""
         make, model = (make or "").strip(), (model or "").strip()
+        kind = (kind or "").strip()
+        kind = "" if kind == "other" else kind
         items = [dict(d) for d in self.entry.options.get(describe.DESCRIBED) or []]
         item = next((d for d in items if d.get("name") in (name, old or name)), None)
         if item is None:
-            if not (make or model):
+            if not (make or model or kind):
                 return
             item = {"name": name, "model": "", "text": ""}
             items.append(item)
         item["name"] = name
         item["brand"] = make
         item["model"] = f"{make} {model}".strip()
-        if not (item["model"] or (item.get("text") or "").strip()):
+        item["type"] = kind
+        if not (item["model"] or kind or (item.get("text") or "").strip()):
             items.remove(item)
         new = {**self.entry.options, describe.DESCRIBED: items}
         self.hass.data.setdefault(DOMAIN, {})[f"options_{self.entry.entry_id}"] = dict(new)   # no reload
@@ -1125,9 +1149,10 @@ class NilmRuntime:
             kind, make, model = self.editing.get("type"), self.editing.get("make"), self.editing.get("model")
             if new != name:
                 await self.async_rename(name, new)
-            await self.async_save_details(new, make, model, old=name)
-            if kind and kind != self.appliances().get(new) and self.source(new) == "named":
-                await self.hass.async_add_executor_job(self._set_category, new, kind)
+            await self.async_save_details(new, make, model, old=name, kind=kind)
+            group = category_of_type(kind)
+            if group != "other" and group != self.appliances().get(new) and self.source(new) == "named":
+                await self.hass.async_add_executor_job(self._set_category, new, group)
                 await self.async_appliances_changed()
         elif action == "forget":
             await self.async_forget(name)
@@ -1149,15 +1174,16 @@ class NilmRuntime:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_event")
         if not name:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="enter_name")
-        category = self.naming.get("category") or "other"
+        kind = self.naming.get("type") or "other"
+        category = category_of_type(kind)
         if category == "other":
             category = guess_category(name)
         make, model = self.naming.get("make") or "", self.naming.get("model") or ""
         await self.hass.async_add_executor_job(self.store.allow, name)
         await self.hass.async_add_executor_job(self.engine.label, cid, name, category)
-        if make or model:
-            await self.async_save_details(name, make, model)
-        self.naming = {"cycle_id": None, "name": "", "category": "other", "make": "", "model": ""}
+        if make or model or kind != "other":
+            await self.async_save_details(name, make, model, kind=kind)
+        self.naming = {"cycle_id": None, "name": "", "category": "other", "make": "", "model": "", "type": "other"}
         await self.async_appliances_changed()
         self.async_auto_pick()
         return name
@@ -1169,6 +1195,8 @@ class NilmRuntime:
         if ev is None or index >= len(choices):
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_event")
         self.naming["name"] = choices[index]
+        if (self.naming.get("type") or "other") == "other":
+            self.naming["type"] = guess_type(choices[index])
         known = self.appliances().get(choices[index])
         if known:
             self.naming["category"] = known

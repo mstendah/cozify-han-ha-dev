@@ -238,16 +238,29 @@
         "name": "Nimettävä tapahtuma"
       },
       "nilm_category": {
-        "name": "Laitteen luokka",
+        "name": "Laitetyyppi",
         "state": {
-          "other": "Muu",
-          "heating": "Lämmitys",
-          "sauna": "Sauna",
-          "kitchen": "Keittiö",
-          "laundry": "Pyykki",
-          "cooling": "Jääkaappi tai pakastin",
-          "water": "Lämminvesivaraaja",
-          "ev": "Sähköauto"
+          "washing_machine": "Pesukone",
+          "tumble_dryer": "Kuivausrumpu",
+          "dishwasher": "Astianpesukone",
+          "oven": "Uuni",
+          "hob": "Keittotaso",
+          "microwave_oven": "Mikroaaltouuni",
+          "refrigerator": "Jääkaappi",
+          "freezer": "Pakastin",
+          "coffee_machine": "Kahvinkeitin",
+          "kettle": "Vedenkeitin",
+          "toaster": "Leivänpaahdin",
+          "sauna_heater": "Kiuas",
+          "ev_charger": "Sähköauton latauspiste",
+          "air_heat_pump": "Ilmalämpöpumppu",
+          "water_heater": "Lämminvesivaraaja",
+          "floor_heating": "Lattialämmitys",
+          "electric_heater": "Sähköpatteri",
+          "tv": "TV",
+          "computer": "Tietokone",
+          "vacuum_cleaner": "Imuri",
+          "other": "Muu (kirjoita alle)"
         }
       },
       "nilm_edit": {
@@ -274,14 +287,27 @@
       "nilm_edit_type": {
         "name": "Tyyppi",
         "state": {
-          "other": "Muu",
-          "heating": "Lämmitys",
-          "sauna": "Sauna",
-          "kitchen": "Keittiö",
-          "laundry": "Pyykki",
-          "cooling": "Jääkaappi tai pakastin",
-          "water": "Lämminvesivaraaja",
-          "ev": "Sähköauto"
+          "washing_machine": "Pesukone",
+          "tumble_dryer": "Kuivausrumpu",
+          "dishwasher": "Astianpesukone",
+          "oven": "Uuni",
+          "hob": "Keittotaso",
+          "microwave_oven": "Mikroaaltouuni",
+          "refrigerator": "Jääkaappi",
+          "freezer": "Pakastin",
+          "coffee_machine": "Kahvinkeitin",
+          "kettle": "Vedenkeitin",
+          "toaster": "Leivänpaahdin",
+          "sauna_heater": "Kiuas",
+          "ev_charger": "Sähköauton latauspiste",
+          "air_heat_pump": "Ilmalämpöpumppu",
+          "water_heater": "Lämminvesivaraaja",
+          "floor_heating": "Lattialämmitys",
+          "electric_heater": "Sähköpatteri",
+          "tv": "TV",
+          "computer": "Tietokone",
+          "vacuum_cleaner": "Imuri",
+          "other": "Muu (kirjoita alle)"
         }
       }
     },
@@ -303,6 +329,12 @@
       },
       "nilm_edit_model": {
         "name": "Malli"
+      },
+      "nilm_type_custom": {
+        "name": "Muu tyyppi"
+      },
+      "nilm_edit_type_custom": {
+        "name": "Muu tyyppi"
       }
     },
     "button": {

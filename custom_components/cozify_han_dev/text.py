@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from homeassistant.components.text import TextEntity
 
-from .naming import NamingEntity, shared
+from .naming import TYPES, NamingEntity, shared
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -16,6 +16,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
         NewNameText(coordinator, entry, rt, info, "nilm_edit_name", "New Appliance Name", "mdi:rename"),
         NameDetailText(coordinator, entry, rt, info, "nilm_make", "Event Make", "mdi:factory", "make"),
         NameDetailText(coordinator, entry, rt, info, "nilm_model", "Event Model", "mdi:tag-outline", "model"),
+        NameDetailText(coordinator, entry, rt, info, "nilm_type_custom", "Event Other Type", "mdi:shape-plus-outline", "type"),
+        EditDetailText(coordinator, entry, rt, info, "nilm_edit_type_custom", "Appliance Other Type", "mdi:shape-plus-outline", "type"),
         EditDetailText(coordinator, entry, rt, info, "nilm_edit_make", "Appliance Make", "mdi:factory", "make"),
         EditDetailText(coordinator, entry, rt, info, "nilm_edit_model", "Appliance Model", "mdi:tag-outline", "model"),
     ])
@@ -68,10 +70,12 @@ class EditDetailText(NamingEntity, TextEntity):
 
     @property
     def native_value(self) -> str:
-        return self._rt.editing.get(self._field) or ""
+        value = self._rt.editing.get(self._field) or ""
+        return "" if self._field == "type" and value in TYPES else value
 
     async def async_set_value(self, value: str) -> None:
-        self._rt.async_edit(**{self._field: value.strip()})
+        value = value.strip()
+        self._rt.async_edit(**{self._field: (value or "other") if self._field == "type" else value})
 
 
 class NameDetailText(EditDetailText):
@@ -83,7 +87,9 @@ class NameDetailText(EditDetailText):
 
     @property
     def native_value(self) -> str:
-        return self._rt.naming.get(self._field) or ""
+        value = self._rt.naming.get(self._field) or ""
+        return "" if self._field == "type" and value in TYPES else value
 
     async def async_set_value(self, value: str) -> None:
-        self._rt.async_set_naming(**{self._field: value.strip()})
+        value = value.strip()
+        self._rt.async_set_naming(**{self._field: (value or "other") if self._field == "type" else value})

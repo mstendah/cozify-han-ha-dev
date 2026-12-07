@@ -1,9 +1,9 @@
-"""What may be shared between users about the appliances: brand, model and type, nothing else.
+"""What may be shared between users about the appliances: make, model and type, nothing else.
 
 "Harvia, Kivi PI70, electric sauna heater". Never the user's own name for an appliance, the free
 text, rooms, times or readings: those are written for the user's own home. Only a brand and model
-that the shipped catalogue knows are listed, in the catalogue's own spelling, so a typed text can
-never carry anything private along. What is typed but not known is only counted.
+that the shipped catalogue knows are listed in the catalogue's own spelling; what the user typed in the
+make, model and type fields is shared as typed (the name is never part of it). Free text is only counted.
 """
 from __future__ import annotations
 
@@ -19,6 +19,16 @@ TYPE_NAMES = {          # the catalogue's kind -> a plain English type
 }
 
 
+TYPE_ENGLISH = {
+    "washing_machine": "washing machine", "tumble_dryer": "tumble dryer", "dishwasher": "dishwasher", "oven": "oven",
+    "hob": "hob", "microwave_oven": "microwave oven", "refrigerator": "refrigerator", "freezer": "freezer",
+    "coffee_machine": "coffee machine", "kettle": "kettle", "toaster": "toaster", "sauna_heater": "electric sauna heater",
+    "ev_charger": "EV charger", "air_heat_pump": "air heat pump", "water_heater": "water heater",
+    "floor_heating": "floor heating", "electric_heater": "electric heater", "tv": "TV", "computer": "computer",
+    "vacuum_cleaner": "vacuum cleaner",
+}
+
+
 def shared_appliances(options: dict[str, Any]) -> dict:
     """{"appliances": [{"brand", "model", "type"}], "not_in_catalogue": n}: from the household answers and
     from the appliances described in the user's own words."""
@@ -29,7 +39,7 @@ def shared_appliances(options: dict[str, Any]) -> dict:
     unknown = 0
 
     def add(entry: dict) -> None:
-        found[(entry["brand"], entry["model"])] = {
+        found[(entry["brand"], entry["model"], "")] = {
             "brand": entry["brand"], "model": entry["model"], "type": TYPE_NAMES.get(entry.get("kind"), "appliance")}
 
     for kind, typed in (options.get(MODELS) or {}).items():
@@ -39,12 +49,21 @@ def shared_appliances(options: dict[str, Any]) -> dict:
         add(entry) if entry else None
         unknown += entry is None
     for item in options.get(DESCRIBED) or []:
+        brand = (item.get("brand") or "").strip()
+        if brand or (item.get("type") or "").strip():
+            # typed in the make, model and type fields: shared as typed (never the name)
+            model = (item.get("model") or "").strip()
+            if brand and model.lower().startswith(brand.lower()):
+                model = model[len(brand):].strip()
+            kind = (item.get("type") or "").strip()
+            found[(brand, model, kind)] = {"brand": brand, "model": model, "type": TYPE_ENGLISH.get(kind, kind.replace("_", " ")) or "appliance"}
+            continue
         entry = understand(item.get("name") or "", _all(item), item.get("ai"))["model"]
         if entry:
             add(entry)
         elif (item.get("model") or "").strip():
             unknown += 1
-    return {"appliances": sorted(found.values(), key=lambda a: (a["brand"], a["model"])), "not_in_catalogue": unknown}
+    return {"appliances": sorted(found.values(), key=lambda a: (a["brand"], a["model"], a["type"])), "not_in_catalogue": unknown}
 
 
 async def async_register_service(hass) -> None:

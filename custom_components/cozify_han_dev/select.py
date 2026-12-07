@@ -5,7 +5,7 @@ from homeassistant.components.select import SelectEntity
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import DOMAIN
-from .naming import CATEGORIES, NONE, NamingEntity, event_option, shared
+from .naming import NONE, TYPE_KEYS, NamingEntity, event_option, shared
 from .sensor import CozifyBaseEntity
 
 # The options, the same in every language (shown translated): the dashboard compares against them,
@@ -23,7 +23,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     rt, coordinator, info = got
     async_add_entities([
         EventSelect(coordinator, entry, rt, info, "nilm_pick", "Event To Name", "mdi:help-circle-outline"),
-        CategorySelect(coordinator, entry, rt, info, "nilm_category", "Appliance Category", "mdi:shape-outline"),
+        TypeSelect(coordinator, entry, rt, info, "nilm_category", "Appliance Category", "mdi:shape-outline"),
         EditSelect(coordinator, entry, rt, info, "nilm_edit", "Appliance To Change", "mdi:pencil"),
         EditTypeSelect(coordinator, entry, rt, info, "nilm_edit_type", "Appliance Type", "mdi:shape-outline"),
         PeriodSelect(coordinator, entry, rt, info, "nilm_period", "Consumption Period", "mdi:calendar-range"),
@@ -106,37 +106,36 @@ class EditSelect(NamingEntity, SelectEntity):
 
 
 class EditTypeSelect(NamingEntity, SelectEntity):
-    """The type of the appliance picked for a change (kitchen, laundry ...). Only an appliance you
-    named yourself can change type; a measured one is known by its device."""
+    """The type of the appliance picked for a change (washing machine, oven ...). A type that is not in
+    the list is typed in the field below it. Only an appliance you named yourself changes its icon."""
 
-    _attr_options = CATEGORIES
+    _attr_options = TYPE_KEYS
 
     @property
     def available(self) -> bool:
-        name = self._rt.editing.get("name")
-        return super().available and bool(name) and self._rt.source(name) == "named"
+        return super().available and bool(self._rt.editing.get("name"))
 
     @property
-    def current_option(self) -> str | None:
+    def current_option(self) -> str:
         kind = self._rt.editing.get("type")
-        return kind if kind in CATEGORIES else "other"
+        return kind if kind in TYPE_KEYS else "other"
 
     async def async_select_option(self, option: str) -> None:
         self._rt.async_edit(type=option)
 
 
-class CategorySelect(NamingEntity, SelectEntity):
-    """The group of the appliance; it decides the icon."""
+class TypeSelect(NamingEntity, SelectEntity):
+    """The type of the event being named; a type that is not in the list is typed in below."""
 
-    _attr_options = CATEGORIES
+    _attr_options = TYPE_KEYS
 
     @property
     def current_option(self) -> str:
-        cat = self._rt.naming.get("category") or "other"
-        return cat if cat in CATEGORIES else "other"
+        kind = self._rt.naming.get("type") or "other"
+        return kind if kind in TYPE_KEYS else "other"
 
     async def async_select_option(self, option: str) -> None:
-        self._rt.async_set_naming(category=option)
+        self._rt.async_set_naming(type=option)
 
 
 PERIODS = ["today", "week", "month"]

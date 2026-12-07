@@ -238,16 +238,29 @@
         "name": "Händelse att döpa"
       },
       "nilm_category": {
-        "name": "Apparatens kategori",
+        "name": "Apparattyp",
         "state": {
-          "other": "Övrigt",
-          "heating": "Uppvärmning",
-          "sauna": "Bastu",
-          "kitchen": "Kök",
-          "laundry": "Tvätt",
-          "cooling": "Kyl eller frys",
-          "water": "Varmvattenberedare",
-          "ev": "Elbil"
+          "washing_machine": "Tvättmaskin",
+          "tumble_dryer": "Torktumlare",
+          "dishwasher": "Diskmaskin",
+          "oven": "Ugn",
+          "hob": "Spishäll",
+          "microwave_oven": "Mikrovågsugn",
+          "refrigerator": "Kylskåp",
+          "freezer": "Frys",
+          "coffee_machine": "Kaffemaskin",
+          "kettle": "Vattenkokare",
+          "toaster": "Brödrost",
+          "sauna_heater": "Bastuaggregat",
+          "ev_charger": "Elbilsladdare",
+          "air_heat_pump": "Luftvärmepump",
+          "water_heater": "Varmvattenberedare",
+          "floor_heating": "Golvvärme",
+          "electric_heater": "Elelement",
+          "tv": "TV",
+          "computer": "Dator",
+          "vacuum_cleaner": "Dammsugare",
+          "other": "Annat (skriv nedan)"
         }
       },
       "nilm_edit": {
@@ -274,14 +287,27 @@
       "nilm_edit_type": {
         "name": "Typ",
         "state": {
-          "other": "Övrigt",
-          "heating": "Uppvärmning",
-          "sauna": "Bastu",
-          "kitchen": "Kök",
-          "laundry": "Tvätt",
-          "cooling": "Kyl eller frys",
-          "water": "Varmvattenberedare",
-          "ev": "Elbil"
+          "washing_machine": "Tvättmaskin",
+          "tumble_dryer": "Torktumlare",
+          "dishwasher": "Diskmaskin",
+          "oven": "Ugn",
+          "hob": "Spishäll",
+          "microwave_oven": "Mikrovågsugn",
+          "refrigerator": "Kylskåp",
+          "freezer": "Frys",
+          "coffee_machine": "Kaffemaskin",
+          "kettle": "Vattenkokare",
+          "toaster": "Brödrost",
+          "sauna_heater": "Bastuaggregat",
+          "ev_charger": "Elbilsladdare",
+          "air_heat_pump": "Luftvärmepump",
+          "water_heater": "Varmvattenberedare",
+          "floor_heating": "Golvvärme",
+          "electric_heater": "Elelement",
+          "tv": "TV",
+          "computer": "Dator",
+          "vacuum_cleaner": "Dammsugare",
+          "other": "Annat (skriv nedan)"
         }
       }
     },
@@ -303,6 +329,12 @@
       },
       "nilm_edit_model": {
         "name": "Modell"
+      },
+      "nilm_type_custom": {
+        "name": "Annan typ"
+      },
+      "nilm_edit_type_custom": {
+        "name": "Annan typ"
       }
     },
     "button": {

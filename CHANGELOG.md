@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.32.0 – 2026-12-07
+
+**Appliance types instead of rooms.** The type of an appliance is now picked from the 20 most common household appliances (washing machine, oven, hob, refrigerator ...), or typed in if yours is not on the list. Make, model and type are shown filled in where they are already known, for example from what you wrote in an appliance description. What you type in make, model and type is what can be shared with other users for learning; your own name for the appliance never is.
+
+**Do I need to do anything?** No. If the dashboard texts are mixed between languages, remove the language setting from the dashboard so that it follows your Home Assistant language.
+
+<details>
+<summary>Technical details</summary>
+
+- `naming.py`: `TYPES` (type to icon group), `guess_type`, `category_of_type`, `KIND_TYPE`. `nilm_category` (naming) and `nilm_edit_type` (change) are now type selects; new texts `nilm_type_custom` and `nilm_edit_type_custom` for a type that is not in the list.
+- `NilmRuntime.details_of` fills make, model and type from the fields, else from the catalogue match of the description, else from the household models.
+- `shared.py`: items with make or type typed in the fields are shared as typed.
+- Strings and entity names in en/sv/fi. Tests: 219.
+
+</details>
+
 ## 1.31.0 – 2026-12-07
 
 **Make, model and type next to the name.** Changing an appliance now opens one card with its name, make, model and type already filled in, and one Save button. When you name a new event you can type make and model too (optional). Make and model help Cozify HAN recognise the appliance, and a make and model that the catalogue knows can be shared with others, without anything personal.

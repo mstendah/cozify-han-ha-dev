@@ -43,7 +43,7 @@ async def test_name_an_event_from_the_dashboard(hass, mock_han, tmp_path):
     assert err.value.translation_key == "enter_name"
 
     await hass.services.async_call("text", "set_value", {"entity_id": NAME, "value": " Vattenkokare "}, blocking=True)
-    await hass.services.async_call("select", "select_option", {"entity_id": CATEGORY, "option": "kitchen"}, blocking=True)
+    await hass.services.async_call("select", "select_option", {"entity_id": CATEGORY, "option": "kettle"}, blocking=True)
     assert hass.states.get(NAME).state == "Vattenkokare"
     await _press(hass, LABEL)
     await hass.async_block_till_done()
