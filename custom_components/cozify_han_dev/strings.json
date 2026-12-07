@@ -258,6 +258,9 @@
           "week": "7 days",
           "month": "Month"
         }
+      },
+      "cost_period": {
+        "name": "Cost period"
       }
     },
     "text": {

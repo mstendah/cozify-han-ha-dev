@@ -258,6 +258,9 @@
           "week": "7 dagar",
           "month": "Månad"
         }
+      },
+      "cost_period": {
+        "name": "Kostnadsperiod"
       }
     },
     "text": {

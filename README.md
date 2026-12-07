@@ -41,14 +41,15 @@ strategy:
   language: sv      # sv, fi or en; leave out to follow Home Assistant
 ```
 
-The normal layout shows power, price, the busiest phase against the main fuse, consumption per day and the appliances it recognises. Unknown appliance events can be named right there. The dashboard finds the meter's entities itself and follows the integration's updates; choose *Take control* only if you want to edit it by hand.
+The normal layout shows power, price, the busiest phase against the main fuse, consumption per day and the appliances it recognises. The *Cost* tab has one period picker (today, 24 h, 7 d, month, year) that the total and every chart on the tab follow, then power and price now, and the cost per day, week and month last. Unknown appliance events can be named right there. The dashboard finds the meter's entities itself and follows the integration's updates; choose *Take control* only if you want to edit it by hand.
 
 ## Real price, tariffs and cost
 
 Under **Configure → Price and tariffs**, enter what the HAN's price does not include (VAT included): the seller's margin on the spot price, the transfer tariff (flat, day/night or seasonal), the electricity tax and the monthly fees. You then get:
 
 - `Total Electricity Price` (c/kWh) with its parts and all known slots as attributes, and `Total Electricity Price Per kWh` for the Energy dashboard
-- `Electricity Cost Today` and `Electricity Cost This Month`
+- `Electricity Cost Today`, `Electricity Cost 24h`, `Electricity Cost 7d`, `Electricity Cost This Month` and `Electricity Cost This Year`, and the electricity used (kWh) for the same five periods. The 24 h and 7 d sensors have the attribute `partial: true` until there is history for the whole window; a year that did not start on 1 January is marked the same way.
+- `Cost Period` (select): the period the dashboard's *Cost* tab shows. Its options are the same words in every language (`Idag`, `24 h`, `7 d`, `Månad`, `År`), because dashboards compare against them; the buttons show them in your language.
 - `Cheap Electricity Now` (the N cheapest hours of the day) and `Cheapest Period Start`, for charging and heating automations
 - `Current Tariff` with a day/night or seasonal transfer tariff
 - the cost today of every recognised appliance

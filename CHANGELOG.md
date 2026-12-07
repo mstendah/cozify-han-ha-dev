@@ -4,6 +4,27 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.23.0 – 2026-12-07
+
+**A Cost tab on the dashboard.** One row of buttons picks the period: today, the last 24 hours, the last 7 days, this month or this year. The total cost and the electricity used for that period are shown large, then power and price right now, then the charts, which follow the same buttons, and last the cost per day, week and month.
+
+To make that possible there are new sensors: cost and electricity used for the last 24 hours, the last 7 days and this year, and electricity used today and this month.
+
+**Do I need to do anything?** No. The new sums start counting when you update, so 24 h and 7 d show "collecting history" in part until a day and a week have passed, and this year counts from today.
+
+<details>
+<summary>Technical details</summary>
+
+- `select.…_cost_period`: options `Idag`, `24 h`, `7 d`, `Månad`, `År`, the same words in every language because cards compare against them; the buttons show translated texts. Default `Idag`, kept over a restart.
+- Sensors: `cost_24h`, `cost_7d`, `cost_year`, `kwh_today`, `kwh_24h`, `kwh_7d`, `kwh_month`, `kwh_year`. They exist without appliance learning.
+- `RollingMeter` keeps one sum per hour for 7 days; the hour a window begins in counts by the part inside the window. `Electricity Cost 7d` keeps the hours over a restart in an attribute that is not recorded. `partial` is true until the history covers the window.
+- `CostMeter` has the period `year` and `since`, the day the adding up began; the yearly cost adds the fixed monthly fees for the whole months since then and this month so far, and is `partial` unless it began on 1 January.
+- The tab is built with the shared `frontend/kostnad_standard.js` (the Kostnad standard, also used by the Cozify Hub dashboard and the same look as the user's own cost tabs). Added to that file, all optional: `texts` for translated button texts, titles, chart title endings, the "collecting history" text, the history heading and the decimal sign.
+- Without button-card or apexcharts-card the tab uses built-in cards in the same order.
+- Tests: 174.
+
+</details>
+
 ## 1.22.4 – 2026-12-07
 
 With the readable summary added in 1.22.3, the data block no longer fitted in the mail of a home with many appliances, and the mail asked for the file instead. The summary is now shorter and the block is packed tighter, so both fit again.

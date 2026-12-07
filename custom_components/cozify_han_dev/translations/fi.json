@@ -258,6 +258,9 @@
           "week": "7 päivää",
           "month": "Kuukausi"
         }
+      },
+      "cost_period": {
+        "name": "Kustannusjakso"
       }
     },
     "text": {
