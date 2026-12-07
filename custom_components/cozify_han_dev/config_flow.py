@@ -101,7 +101,7 @@ def _models_from(have: list[str], user_input: dict) -> dict:
 class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Adding a Cozify HAN."""
     VERSION = 1
-    MINOR_VERSION = 2   # 2: entity names follow the entity_names option
+    MINOR_VERSION = 2   # 2: entity names follow the entity_names option (1.1.1)
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -311,11 +311,14 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                 saved = [d for d in saved if (d.get("name") or "").strip().lower() != name.lower()]
                 if text or model:           # nothing but the name removes the appliance
                     item = {"name": name, "model": model, "text": text}
-                    from .ai import AI_ENTITY, AI_TASK, LM_NAME, LM_URL, async_understand
+                    from .ai import AI_ENTITY, AI_TASK, async_understand
                     o = self.config_entry.options
-                    got = await async_understand(
-                        self.hass, o.get(AI_ENTITY) if AI_TASK else None, name, model, text,
-                        o.get(LM_URL) if AI_TASK else None, o.get(LM_NAME))
+                    got = await async_understand(self.hass, o.get(AI_ENTITY) if AI_TASK else None, name, model, text)
+                    # dev-only begin: the own language model, used when no AI Task is picked (left out of the production build)
+                    if not got and not o.get(AI_ENTITY):
+                        from .language_model import async_understand_local
+                        got = await async_understand_local(self.hass, o, name, model, text)
+                    # dev-only end
                     if got:
                         item["ai"] = got    # what the user's own AI Task made of the words (checked)
                     saved.append(item)
@@ -482,7 +485,10 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
         """Update interval, live stream and appliance learning."""
         if user_input is not None:
             from .ai import AI_TASK
-            off = {"ai_task_entity": "", "language_model_url": "", "language_model_name": ""}
+            off = {"ai_task_entity": ""}
+            # dev-only begin
+            off.update(language_model_url="", language_model_name="")
+            # dev-only end
             return self._save({**(off if AI_TASK else {}), **user_input})   # emptied = off
 
         opts = self.config_entry.options
@@ -530,10 +536,12 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                     "ai_task_entity",
                     description={"suggested_value": opts.get("ai_task_entity") or None}
                 ): selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task")),
+                    # dev-only begin
                     vol.Optional("language_model_url",
                                  description={"suggested_value": opts.get("language_model_url") or None}): self._text(),
                     vol.Optional("language_model_name",
                                  description={"suggested_value": opts.get("language_model_name") or None}): self._text(),
+                    # dev-only end
                 } if AI_TASK else {}),
             })
         )

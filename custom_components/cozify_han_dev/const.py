@@ -4,8 +4,8 @@ DOMAIN = "cozify_han_dev"
 # firmware without /sse is detected and polled as before.
 DEFAULT_PREFER_SSE = True
 
-# Entity names: English, or the language of Home Assistant (en, fi, sv). Entries made before 1.35 keep
-# English, the names they had before; new entries follow Home Assistant's language.
+# Entity names: English, or the language of Home Assistant (en, fi, sv). Entries made before 1.1.1
+# keep English, the names they had in 1.0.14; new entries follow Home Assistant's language.
 ENTITY_NAMES = "entity_names"
 NAMES_ENGLISH = "english"
 NAMES_LANGUAGE = "language"

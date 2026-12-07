@@ -108,6 +108,7 @@ export_cycles:
           min: 1
           max: 2000
           mode: box
+# dev-only begin
 test_language_model:
   name: Test the language model
   description: Sends one appliance description to a language model server (OpenAI format) and shows the answer and the time taken. Changes nothing.
@@ -131,6 +132,7 @@ test_language_model:
       required: false
       selector:
         text:
+# dev-only end
 export_shared:
   name: Export what can be shared
   description: The brand, model and type of the appliances that the catalogue knows, and nothing else (no names, texts, rooms or readings). Changes nothing.

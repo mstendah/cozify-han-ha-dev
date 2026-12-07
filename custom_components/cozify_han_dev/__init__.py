@@ -10,7 +10,7 @@ LATER_PLATFORMS = ["binary_sensor", "select", "text", "button", "switch", "numbe
 from . import sensor 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """1.1 -> 1.2: an entry made earlier keeps English entity names."""
+    """1.1 -> 1.2: an entry made before 1.1.1 keeps English entity names, as it had in 1.0.14."""
     if entry.version > 1:
         return False
     if entry.minor_version < 2:
@@ -37,7 +37,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.async_add_executor_job(names.load)
     from .report import async_setup_report
     async_setup_report(hass)    # report a problem: the mail and file are prepared here, sent by the user
-    from .ai import AI_TASK, async_register_service
     from .shared import async_register_service as register_shared
     await register_shared(hass)        # export_shared: brand, model and type only
     from .library_sync import async_setup_library
@@ -46,8 +45,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from .library_sync import first_run_notice
     first_run_notice(hass, lib)
     contribute.start(hass, lib, entry)       # dormant until a receiver is configured
-    if AI_TASK:
-        await async_register_service(hass)
+    # dev-only begin: the own language model (left out of the production build)
+    from .language_model import async_register_service
+    await async_register_service(hass)
+    # dev-only end
     await async_setup_nilm(hass, entry)
     from .houses import update_issue
     update_issue(hass)      # rooms that belong to no meter (only with several HANs)

@@ -22,7 +22,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         *([LibrarySwitch(coordinator, entry, info, lib, "share", "Shared Library", "mdi:book-open-variant")]
           if (lib := hass.data.get(DOMAIN, {}).get("library")) else []),
     ])
-    from homeassistant.helpers import entity_registry as er       # the second switch of 1.33.0 is gone
+    from homeassistant.helpers import entity_registry as er       # the old second switch is gone
     reg = er.async_get(hass)
     old = reg.async_get_entity_id("switch", DOMAIN, f"{entry.entry_id}_setting_use_library")
     if old:

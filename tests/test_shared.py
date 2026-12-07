@@ -4,11 +4,11 @@ import json
 from custom_components.cozify_han_dev.shared import shared_appliances
 
 OPTIONS = {
-    "household_models": {"sauna": "Mikaels bastu, Harvia Kivi PI70", "oven": "min ugn", "ev": ""},
+    "household_models": {"sauna": "My sauna, Harvia Kivi PI70", "oven": "my oven", "ev": ""},
     "described": [
-        {"name": "Jura E8 kaffemaskin", "model": "", "text": "Jura E8. Används mest på morgonen i köket hos Mikael."},
-        {"name": "Torktumlaren", "model": "Miele TWE720 WP", "text": "går en timme"},
-        {"name": "Hemlig apparat", "model": "Okänd X1", "text": "bara min"},
+        {"name": "Kitchen Jura", "model": "", "text": "Jura E8. Mostly used in the morning, in the kitchen of Anna."},
+        {"name": "The dryer", "model": "Miele TWE720 WP", "text": "runs for an hour"},
+        {"name": "Secret appliance", "model": "Unknown X1", "text": "only mine"},
     ],
 }
 
@@ -21,9 +21,9 @@ def test_only_brand_model_and_type_are_shared():
         {"brand": "Miele", "model": "TWE720 WP", "type": "tumble dryer"},
     ]
     text = json.dumps(got, ensure_ascii=False)
-    for private in ("Mikael", "bastu", "kaffemaskin", "morgonen", "köket", "Hemlig", "Okänd", "bara min", "min ugn"):
+    for private in ("Anna", "My sauna", "Kitchen Jura", "morning", "kitchen of", "Secret", "Unknown", "only mine", "my oven"):
         assert private not in text, private
-    assert got["not_in_catalogue"] == 2          # "min ugn" and "Okänd X1" are only counted
+    assert got["not_in_catalogue"] == 2          # "my oven" and "Unknown X1" are only counted
 
 
 def test_nothing_known_gives_an_empty_list():

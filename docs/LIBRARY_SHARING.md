@@ -2,7 +2,7 @@
 
 Goal: every Cozify HAN gets better at recognising appliances because all users together describe them. Users give make, model and type, and receive the combined library back. Dev installs pull from the dev repo, production installs from Cozify's production repo.
 
-Status: steps 1 to 4 are built (1.33.0); the receiver and the production keys are Cozify's part (see the end).
+Status: steps 1 to 4 are built; the receiver and the production keys are Cozify's part (see the end).
 
 ## What is shared, and what is not
 
@@ -65,7 +65,7 @@ Because sharing is off until the user switches it on, it is consent given by an 
 2. Preview card, filters, usage summary, first-run choice, strings en/sv/fi.
 3. Contribute client with `CONTRIBUTE_URL` (dormant until configured), rotating id, random timing.
 4. `tools/build_community.py`, signing script, workflow, synthetic tests (below and above k, burst, window counting).
-5. Production build: production repo and key constants, docs as the delta from 1.0.14.
+5. Production build: production repo and key constants.
 
 ## Needed from Cozify (not code)
 

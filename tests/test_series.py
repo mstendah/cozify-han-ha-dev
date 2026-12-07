@@ -93,7 +93,7 @@ async def test_fridge_from_temperature_is_derived_and_keeps_its_name(hass, mock_
     rt.thermal = {"Kylskåpet": {"entity": "sensor.f", "power_w": 40, "kwh": 0.2, "cost": None, "pattern": None,
                                 "running": False, "runs_today": 3}}
     assert rt.source("Kylskåpet") == "derived"
-    rt.async_pick_edit("Kylskåpet")                    # 1.32.5: it has a name field like every other appliance
+    rt.async_pick_edit("Kylskåpet")                    # it has a name field like every other appliance
     await hass.async_block_till_done()
     assert hass.states.get("text.cozify_han_dev_new_appliance_name").state == "Kylskåpet"
     rt.async_pick_edit(None)

@@ -1,4 +1,4 @@
-"""1.34.0: the fuse and effect tariff alarms, and the settings that live on the dashboard only."""
+"""The fuse and effect tariff alarms, and the settings that live on the dashboard only."""
 import pytest
 from homeassistant.helpers import entity_registry as er
 

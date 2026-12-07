@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.37.1 – 2026-12-07
+
+**Housekeeping for the production build, nothing changes for you.** The own language model option and its test action now live in a file of their own that the production build leaves out, and the build no longer overwrites files that Cozify maintains.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `language_model.py` holds the own language model; the lines that call it are between `# dev-only begin` and `# dev-only end` and are stripped by `tools/make_production.py`. The AI Task help stays in `ai.py` and is part of the production build.
+- `tools/make_production.py` puts back Cozify's own files (README, CHANGELOG, the version, its tools, docs and workflows) after writing the component, so a build never overwrites a fix made in the official repository.
+- Test and doc text no longer carries private names or development version numbers.
+
+</details>
+
 ## 1.37.0 – 2026-12-07
 
 **The effect tariff alarm now follows the way Finnish grid companies measure the power fee.** It watches the average power of 15-minute periods in a row, four by default (60 minutes), as in the Energy Authority regulation that applies at the latest from 2029. It warns when that average is heading above your limit, 8 kW by default, which is the national threshold: the fee is for the part above it. You can change the number of periods and the limit to match your grid company, which may start earlier with its own rule.

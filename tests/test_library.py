@@ -1,4 +1,4 @@
-"""1.33.0: the shared library is pulled and checked, and what is shared is exactly what the preview shows."""
+"""The shared library is pulled and checked, and what is shared is exactly what the preview shows."""
 import json
 import time
 
