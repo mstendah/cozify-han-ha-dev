@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.33.2 – 2026-12-07
+
+**An invitation to join, and less technical text.** While you have not joined the shared library, the Appliances tab shows one glowing card at the top: "Help the appliance library grow", one tap to join. It disappears when you have joined. The line about when sharing starts is gone from the Settings tab.
+
+**Do I need to do anything?** No. Refresh the dashboard page after the update.
+
+<details>
+<summary>Technical details</summary>
+
+- `frontend/cozify-han-dev-strategy.js`: conditional invite card (switch off) first in the Appliances view; `share_wait` removed in all languages. Tests: 243 and 678 templates.
+
+</details>
+
 ## 1.33.1 – 2026-12-07
 
 **One switch for the shared library.** Share my appliances and Shared library are now one switch, **Shared library**: if you join, you give make, model and type (and a small anonymous usage summary) and you also get what other users share. It is off until you switch it on, and the card shows what you give and what you get.
