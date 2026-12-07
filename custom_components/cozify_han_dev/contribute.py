@@ -127,6 +127,6 @@ async def async_contribute(hass, lib, entry_options: dict, rt, _now=None) -> str
 def start(hass, lib, entry) -> None:
     """Once a day at a random offset, so that the time of an upload says nothing about the home."""
     async def _tick(_now=None):
-        rt = hass.data.get(DOMAIN, {}).get(f"nilm_{entry.entry_id}")
+        rt = getattr(entry.runtime_data, "nilm", None)
         await async_contribute(hass, lib, dict(entry.options), rt)
     lib._unsub.append(async_track_time_interval(hass, _tick, timedelta(hours=24, minutes=random.randint(0, 180))))

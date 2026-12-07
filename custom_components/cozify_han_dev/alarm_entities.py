@@ -10,7 +10,7 @@ from homeassistant.util import dt as dt_util
 
 from .alarms import EVENT, Alarms
 from .const import DOMAIN
-from .sensor import CozifyBaseEntity
+from .entity import CozifyBaseEntity
 
 
 class AlarmRuntime:

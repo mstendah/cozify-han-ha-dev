@@ -7,14 +7,11 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 
 from .const import DOMAIN
-from .sensor import CozifyBaseEntity
+from .entity import CozifyBaseEntity
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    pair = hass.data.get(DOMAIN, {}).get(f"coordinator_{entry.entry_id}")
-    if pair is None:
-        return
-    coordinator, info = pair
+    coordinator, info = entry.runtime_data.coordinator, entry.runtime_data.device_info
     async_add_entities([
         OptionSwitch(coordinator, entry, info, "appliance_learning", "Appliance Learning", "mdi:brain"),
         OptionSwitch(coordinator, entry, info, "dashboard_advanced", "Advanced Dashboard", "mdi:tune-variant"),
@@ -87,7 +84,7 @@ class LibrarySwitch(CozifyBaseEntity, SwitchEntity):
 
     async def _load_rows(self, _now=None) -> None:
         from . import contribute
-        rt = self.hass.data.get(DOMAIN, {}).get(f"nilm_{self._entry_ref.entry_id}")
+        rt = getattr(self._entry_ref.runtime_data, "nilm", None)
         if rt is not None:
             self._rows = await self.hass.async_add_executor_job(contribute.rows_of, rt)
             self._refresh()

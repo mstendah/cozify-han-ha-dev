@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.37.2 – 2026-12-07
+
+**Under the hood, taking over Cozify's quality work (their Bronze quality scale update).** The integration now keeps its running state on the entry itself, registers its actions once, and names entities in the context of their device. Nothing changes in how it looks or what it does.
+
+**Do I need to do anything?** No. Entity ids stay as they were.
+
+<details>
+<summary>Technical details</summary>
+
+- Ported from the official pull request #17: `entry.runtime_data` (`HanData`), `coordinator.py`, `entity.py` (`has_entity_name`), actions registered in `async_setup`, `quality_scale.yaml` and the quality scale test.
+- Our own parts follow the same pattern: the switches, numbers, binary sensors, selects, the library contribution and the described-appliance options read `runtime_data` instead of `hass.data`. The device name keeps the Dev suffix, so entity ids do not change.
+- 262 tests pass on Home Assistant 2026.2 and 2026.7, and 714 dashboard templates run.
+
+</details>
+
 ## 1.37.1 – 2026-12-07
 
 **Housekeeping for the production build, nothing changes for you.** The own language model option and its test action now live in a file of their own that the production build leaves out, and the build no longer overwrites files that Cozify maintains.

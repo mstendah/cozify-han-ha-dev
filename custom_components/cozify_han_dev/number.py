@@ -9,7 +9,7 @@ from homeassistant.const import EntityCategory
 
 from .const import DOMAIN
 from .pricing import DEFAULTS
-from .sensor import CozifyBaseEntity
+from .entity import CozifyBaseEntity
 
 # option, name, icon, min, max, step, unit ("" = the currency per month), default
 SETTINGS = [
@@ -22,10 +22,7 @@ SETTINGS = [
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    pair = hass.data.get(DOMAIN, {}).get(f"coordinator_{entry.entry_id}")
-    if pair is None:
-        return
-    coordinator, info = pair
+    coordinator, info = entry.runtime_data.coordinator, entry.runtime_data.device_info
     async_add_entities([OptionNumber(coordinator, entry, info, hass.config.currency, *row) for row in SETTINGS])
     from .alarm_entities import alarm_numbers, async_alarm_runtime
     async_add_entities(alarm_numbers(coordinator, entry, info, await async_alarm_runtime(hass, entry, coordinator)))
