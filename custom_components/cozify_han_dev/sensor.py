@@ -37,6 +37,7 @@ PRICES_REFRESH_SECONDS = 60
 # Device status (/han), configuration (/configuration) and meter identity
 # (/meter/id) change rarely: read them every 5 minutes, not on every poll.
 SLOW_REFRESH_SECONDS = 300
+KEEP_ON_MISS_SECONDS = 60   # how long the earlier readings are shown when the meter does not answer
 
 # Unit shown for the price sensor: the HAN reports prices in minor currency
 # units per kWh (e.g. cents/kWh, öre/kWh).
@@ -165,6 +166,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
         return out
 
     # 2. Coordinator: the meter readings on every poll, the rest only when due
+    # A meter that many things read at once does not always answer in time. One missed reading
+    # must not turn every sensor "unavailable": the earlier values are kept for up to a minute.
+    missed = {"since": None, "count": 0}
+
     async def async_update_data():
         combined_data = {}
         try:
@@ -176,10 +181,23 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 combined_data.update(await async_fetch_slow())
                 # Sähkön hinta (spot-hinta kun spot-hinnoittelu on käytössä)
                 combined_data["prices"] = await async_fetch_prices()
+                if missed["count"]:
+                    _LOGGER.debug("The meter answers again after %s missed readings", missed["count"])
+                missed["since"], missed["count"] = None, 0
                 return combined_data
         except Exception as err:
-            _LOGGER.error("Datan haku epäonnistui: %s", err)
-            raise UpdateFailed(f"Yhteysvirhe laitteeseen: {err}")
+            earlier = coordinator.data if coordinator is not None else None
+            missed["count"] += 1
+            if missed["since"] is None:
+                missed["since"] = monotonic()
+            if earlier and monotonic() - missed["since"] < KEEP_ON_MISS_SECONDS:
+                _LOGGER.debug("No answer from the meter (%s in a row), keeping the earlier values: %r",
+                              missed["count"], err)
+                return earlier
+            _LOGGER.error("Datan haku epäonnistui: %s", err or type(err).__name__)
+            raise UpdateFailed(f"Yhteysvirhe laitteeseen: {err or type(err).__name__}")
+
+    coordinator = None
 
     scan_interval = entry.options.get("update_interval", 5)
 
@@ -378,9 +396,16 @@ class CozifyEnergySensor(CozifyBaseEntity, SensorEntity):
         if not self.coordinator.data:
             return None
         try:
-            return float(self.coordinator.data.get("realtime", {}).get(self._key, 0))
+            value = float(self.coordinator.data.get("realtime", {}).get(self._key, 0))
         except Exception:
             return None
+        # The stream and the polled reading round differently (31890.38 then 31890.378): a counter
+        # that only grows must not step back by that, or Home Assistant warns and counts a reset.
+        last = getattr(self, "_last_value", None)
+        if last is not None and 0 < last - value < 0.05:
+            return last
+        self._last_value = value
+        return value
 
 
 class CozifyArraySensor(CozifyBaseEntity, SensorEntity):

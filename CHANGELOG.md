@@ -4,6 +4,27 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.23.4 – 2026-12-07
+
+- **The sensors no longer blink "unavailable".** A meter that several things read at once does not always answer in time. One missed reading used to make every sensor unavailable for a moment; now the earlier values are kept for up to a minute.
+- **A car and its charger are counted once, also after a restart.** If the charging was already over when Home Assistant started, both were shown with the same energy. The pair is now found from the energy of the day.
+- **Indoor units of one heat pump are found when the pump idles too**, not only when it runs.
+- Two more models in the catalogue: the Wallbox Pulsar Max charger and the Panasonic CS-TZ25WKEW indoor unit.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `async_update_data`: on a failed read the coordinator's earlier data is returned for up to `KEEP_ON_MISS_SECONDS` (60) and the miss is logged at debug level; after that `UpdateFailed` as before.
+- `Meters.energy_read`: every ten minutes, a vehicle and a charger with at least 2 kWh today, the car at most 8 % below the charger and no other charger as close, three readings in a row, become a stored pair.
+- `Meters.counters_read` compares two counters when both have moved 0.001 kWh since they were last compared (not since the last reading).
+- The import counter does not step back by a rounding difference between the stream and a polled reading (Home Assistant warned that a `total_increasing` sensor was not increasing).
+- `models.json` and `words.json` are read once, outside the event loop (Home Assistant warned about a blocking read).
+- Tests: 181.
+
+</details>
+
 ## 1.23.3 – 2026-12-07
 
 On the Cost tab the charts for *Month* and *Year* could stay on "loading" for ever after the period was changed. They now start properly. The browser also always gets the current version of the tab's shared file after an update.
