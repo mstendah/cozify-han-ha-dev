@@ -4,6 +4,26 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.23.2 – 2026-12-07
+
+The Cost tab after its first day in use.
+
+- The last 24 hours and the last 7 days are filled from what Home Assistant has already recorded, so they show real figures from the first day and not 0.00.
+- This year starts from what this month already has, not from zero.
+- When a period is not whole yet, the total says so ("collecting history") beside the figure.
+- The lines in the charts stop at now, the tab shows its name like the other tabs, and the three history charts have small headings like the rest of the dashboard.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `RollingMeter.seed`: at start the hours of the last 7 days that we did not count ourselves are read from the recorder (hourly `change` of the import counter times the hourly `mean` of the total price). An hour without a recorded price is left out, and `partial` stays true until the history reaches back the whole window.
+- `kostnad_standard.js`: the total reads the attribute `partial` of the cost or energy sensor of the period and adds the "collecting history" text.
+- Tests: 176.
+
+</details>
+
 ## 1.23.1 – 2026-12-07
 
 **A problem report is plain text from top to bottom.** The packed block at the end of the mail is gone: nobody wants to send information they cannot read. The mail now has your own words, the summary, the lists behind it and the latest events, one per line, all readable. A mail link has a limited length, so the mail has the latest events only; the report file from the same page has everything, as plain text too.
