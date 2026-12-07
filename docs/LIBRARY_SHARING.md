@@ -1,64 +1,71 @@
-# Shared appliance library: design
+# Shared appliance library: design (v2, after independent review)
 
-Goal: every Cozify HAN gets better at recognising appliances because all users together describe them. Users give make, model and type (never their own names, times or readings) and receive the combined library back. Dev installs use the dev repo; production installs use Cozify's production repo.
+Goal: every Cozify HAN gets better at recognising appliances because all users together describe them. Users give make, model and type, and receive the combined library back. Dev installs pull from the dev repo, production installs from Cozify's production repo.
+
+Status: this document is the design. Built so far: the list of make, model and type (`shared.py`). Everything else below is built in the steps at the end.
 
 ## What is shared, and what is not
 
-Shared: `{brand, model, type}` per appliance, for example `Harvia, Kivi PI70, electric sauna heater`, plus a small anonymous usage summary per appliance: typical power (watts, rounded to 10 W), typical run length (minutes, rounded to 5) and the share of runs in four parts of the day (night, morning, afternoon, evening). Medians over the last 30 days, only when at least 5 runs exist. No timestamps, dates, run lists or readings. Nothing else leaves the home: no appliance names, free text, rooms, times, readings, serial numbers, entity ids, IP/MAC, or Home Assistant details. The existing `shared_appliances()` produces exactly this list and is the only source of what is sent.
+Per appliance: brand, model, type, and a small anonymous usage summary: typical power (rounded to 10 W), typical run length (rounded to 5 minutes), and the share of runs in four parts of the day (night, morning, afternoon, evening, in steps of 25 %). Medians over the last 30 days, only when at least 5 runs exist.
 
-## Two directions
+Never: appliance names, free text, rooms, timestamps, dates, run lists, readings, serial numbers, entity ids, IP or MAC, Home Assistant details.
 
-### 1. Pull (library to every home)
+The client filters before the preview and before sending (not only on the server): the type is one of the fixed type list or a custom type of letters, digits and spaces (max 30), brand and model max 40 characters, letters, digits and `-_./+ `, no `@`, no `://`, not digits only. Entries failing the filter are not shown and not sent. A test proves that the bytes sent equal the preview.
 
-- File `custom_components/<domain>/nilm/library/community.json` in the repo: `{"schema": 1, "version": "<date>", "min_integration": "...", "models": [{"brand", "model", "type", "kind", "seen": n}]}`. Entries are only the aggregated ones (see Aggregation).
-- Source repo is a constant, set at build time: dev = `mstendah/cozify-han-ha-dev` (main), production = `cozify/han-home-assistant` (main). `tools/make_production.py` swaps the constant. URL: `https://raw.githubusercontent.com/<repo>/main/.../community.json`.
-- When: at Home Assistant start (after a short delay), about once every 24 hours, and after an integration update. Conditional request (ETag), 1 MB cap, 10 s timeout, never blocks start-up.
-- Integrity: the repo holds `community.json` and `community.json.sha256`. The client downloads both and uses the file only if the hash matches (protects against partial or mixed downloads; trust in the source itself comes from the repo's pull-request review). A mismatch counts as a failed download.
-- Checks before use: valid JSON, `schema` known, strings only, length limits, at most 20,000 entries, no URLs in any field. Anything else is dropped and the previous copy stays.
-- Stored as a local copy in the Home Assistant config `.storage` folder. The shipped `models.json` is always the base; the community file adds entries and never replaces the shipped, manufacturer-verified ones. A failed download leaves everything as it was.
-- Community entries are matched like catalogue entries but are labelled "community": they help prefill make, model and type and recognition hints; they do not count as manufacturer-confirmed.
+## Two separate switches
 
-### 2. Contribute (homes to library)
+- **Use the shared library** (pull): on by default. Needs no consent for sending.
+- **Share my list** (contribute): the first-run screen offers "Share and use the library" (preselected), "Only use the library" and "Neither". Sending starts only after that choice has been made and the preview has been shown once. Whether a preselected choice is acceptable is for Cozify's legal side (see Legal point); until they confirm, production builds keep sending dormant.
 
-- Setting "Share make, model and type, and use the shared library": on by default (one switch on the Settings tab, with a preview card showing the exact list that would be sent). Turning it off stops both sending and pulling.
-- First start after the update: one notice (not a repair) says what is shared, that the list is anonymous, and where to turn it off.
-- Payload: `{"schema": 1, "install": "<random id, rotated monthly>", "appliances": [{brand, model, type, power_w, minutes, parts}]}`, sent when the list changes, at most once a day, never at start-up before the user has seen the notice.
-- Transport: a collection endpoint (`CONTRIBUTE_URL`). GitHub does not accept anonymous writes, so a tiny receiver is needed (for example a Cloudflare Worker or other endpoint owned by Cozify) that appends validated payloads to a private store. Until Cozify provides the URL the constant is empty: pull works, the preview and switch work, and nothing is sent. The Settings tab says so ("Sharing will start when the shared library is switched on").
-- Works today without a server: the button "Send my list" opens a prefilled GitHub issue (`library-contribution` label) in the repo; one tap from the phone. A GitHub Action reads those issues the same way as the endpoint's store.
+## Pull (library to every home)
 
-## Aggregation (server side, in the repo)
+- File `community.json` (schema, version date, `models`: brand, model, type, kind, seen bucket, profile) plus `community.json.sig` in the repo under `custom_components/<domain>/nilm/library/`. Source repo is a build-time constant: dev `mstendah/cozify-han-ha-dev`, production `cozify/han-home-assistant`; `make_production.py` swaps it.
+- Integrity: `community.json` is signed with an ed25519 key. The public key ships inside the integration (dev and production have their own key). A file whose signature does not verify is rejected; a plain hash next to the file is not relied on. Both files are requested by the same commit sha, which avoids false mismatches while raw caches differ.
+- When: a random delay of 2 to 30 minutes after start, then every 24 h plus a random offset, and once after an installed version change (stored last version). Conditional request, 10 s timeout, body read as a stream and aborted at 1 MB, `async_get_clientsession`, quiet backoff offline, never a repair issue.
+- Validation: valid JSON, known schema, kinds only from the fixed list, strings only, same length and character limits as above, at most 20,000 entries, profile power inside the catalogue range of that kind. Otherwise the file is rejected as a whole and the previous copy stays.
+- Storage: HA `Store` helper (`.storage`), no blocking file access in the event loop; the model catalogue cache is reset explicitly after a merge.
+- Use: the shipped `models.json` comes first and is never replaced. Community entries are only tried after it, by exact normalised match (no substring match), and are labelled "community": they prefill make, model and type and give recognition hints; they never count as manufacturer-confirmed.
+- Quick removal: `blocked` in the same signed file lists entries to drop; a new signed release takes effect at the next pull.
 
-A scheduled GitHub Action (`.github/workflows/library.yml`) runs `tools/build_community.py`:
+## Contribute (homes to library)
 
-1. Read contributions (issues, or the endpoint's store), normalise brand/model with the catalogue's own `_norm`.
-2. Count distinct install ids per `(brand, model, type)` inside the last 12 months.
-3. Publish an entry only when at least 5 distinct installs contributed it (k-anonymity). The count is rounded down to 5/10/25/50+ in the file. The published usage profile is the median of the contributors' medians (power, run length, parts of day), so one home cannot be read from it. Profiles help recognition; they are labelled community.
-4. Drop anything not shaped like a brand and model (no digits-only, no names, no emails, no URLs, max 40 characters each).
-5. Open a pull request with the new `community.json` for a maintainer to read and merge. Merging is the review step; nothing is published automatically.
+- Payload `{"schema": 1, "install": "<random id>", "appliances": [{brand, model, type, power_w, minutes, parts}]}` over HTTPS to `CONTRIBUTE_URL`. The id is random, rotates every 90 days, and is never published.
+- Timing: sent at a random time within the day, at most once a day, only when the list changed, never before the first-run choice. The random time stops "bought something today" showing in upload times.
+- Receiver (owned by Cozify, simplest option a small cloud function): validates with the same filter, splits each payload into separate rows `(brand, model, type, profile, id-window)` on arrival so lists are not stored together, never logs IP or time of day (keeps the date only), keeps raw rows 90 days, rate-limits per IP and network. Until the URL exists the constant is empty: switch, preview and everything else work and nothing is sent. The Settings card says so.
+- No public GitHub issue flow (it would show the poster's account). Until the receiver exists a maintainer can collect lists by hand from users who send `export_shared` output on their own initiative.
 
-Install ids are never written to the repo; only counts are.
+## Aggregation (in the repo)
 
-## Why users stay opted in
+A scheduled workflow runs `tools/build_community.py`:
 
-The Settings card shows the benefit in plain words: "Library: 412 models from the community, updated 3 days ago. 6 of your appliances were recognised thanks to it." Make, model and type prefill from the library, and the first-run notice and the withdraw switch are equally easy to reach. No nagging.
+1. Read rows from the receiver's store, normalise brand and model like the catalogue.
+2. Count distinct ids inside **one** 90-day window (homes, not months). An id counts only from its second upload day, so a burst of new ids does not count.
+3. Publish an entry only at 10 or more distinct ids. The count is shown as 10, 25, 50+. Profiles are the median of the contributors' medians, rounded coarsely as above.
+4. Flag bursts (many new ids for one model within days) in the pull request for the maintainer.
+5. Open a pull request; a maintainer reads and merges; the release is signed by the maintainer's key (kept off the repo). Nothing publishes automatically.
 
-## Withdrawal and deletion
+## Why users stay in
 
-Switch off: nothing is sent or pulled from then on, the local community copy is kept until the user presses "Remove local library". The install id is dropped. Deletion of contributions already counted is not possible because they are only counts without identity (said plainly in the preview card).
+The Settings card says it in plain words: "Library: 412 models from other users, updated 3 days ago. 6 of your appliances were recognised thanks to it." Make, model and type prefill from it. The switches are equally easy to turn off; no nagging.
 
-## Build steps
+## Withdraw and deletion
 
-1. Pull: `library_sync.py` (fetch, validate, store, merge), constant `LIBRARY_REPO`, the switch, status in the Settings card, tests with a fake server and bad files. Works on its own.
-2. Preview card and `Send my list` (GitHub issue link), first-run notice, strings en/sv/fi.
-3. Contribute transport with `CONTRIBUTE_URL` (dormant until the endpoint exists) and the rotating install id.
-4. `tools/build_community.py`, the workflow, the pull request step, tests with synthetic contributions (below and above k).
-5. Production build: `make_production.py` sets the production repo and endpoint, docs as the delta from 1.0.14.
+Switching off sending stops uploads and drops the id. "Remove local library" deletes the pulled copy. Already counted contributions cannot be deleted because they are only counts without identity; the preview card says so. Raw rows disappear after 90 days.
 
 ## Legal point for Cozify (not code)
 
-Default-on sending is, legally in the EU (GDPR), an opt-out and needs a lawful basis. The data is designed to be anonymous (no identity, k >= 5, medians, rotating id), but an install id that is stable for a month can still count as an identifier. Proposal: a clear first-run choice with two buttons ("Share and use the shared library" preselected, "Don't share") shown once, with the preview; sending starts only after that choice has been made. Whether the preselection is acceptable is for Cozify's legal side to decide; until they confirm, production keeps the upload dormant.
+Default-on sending is legally an opt-out and needs a lawful basis under EU data protection law. The data is designed to be anonymous, but an id that lasts 90 days can count as an identifier. Proposal: the first-run screen above, with the preview; production keeps sending dormant until Cozify's legal side confirms the wording and the preselection.
 
-## Open items that need Cozify (not code)
+## Build steps
 
-- The collection endpoint URL, and who runs it.
-- Confirmation that production clients may call `raw.githubusercontent.com` from `cozify/han-home-assistant` and that the default-on first-run notice is acceptable in the production release.
+1. Pull: signature check, validation, `Store`, merge after the catalogue, switch "Use the shared library", Settings status, tests (fake server, bad files, wrong signature, oversize, offline).
+2. Preview card, filters, usage summary, first-run choice, strings en/sv/fi.
+3. Contribute client with `CONTRIBUTE_URL` (dormant until configured), rotating id, random timing.
+4. `tools/build_community.py`, signing script, workflow, synthetic tests (below and above k, burst, window counting).
+5. Production build: production repo and key constants, docs as the delta from 1.0.14.
+
+## Needed from Cozify (not code)
+
+- The receiver URL and who runs it, with the retention and abuse rules above.
+- Legal confirmation of the first-run wording and preselection.
+- Who holds the production signing key and reviews pull requests.
