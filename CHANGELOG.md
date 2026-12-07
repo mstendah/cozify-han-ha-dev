@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.32.3 – 2026-12-07
+
+**Text no longer cut off on a phone.** The descriptions on the Settings tab wrap onto a second line instead of being cut, and the two labels in "Where it went" are short again ("Always on" and "Unrecognised") so that they fit next to the chart.
+
+**Do I need to do anything?** No. Refresh the dashboard page after the update.
+
+<details>
+<summary>Technical details</summary>
+
+- `frontend/cozify-han-dev-strategy.js`: `luxButton` description wraps (`white-space: normal`, `minmax(0, 1fr)` grid column); `flow_base` and `flow_unknown` in en/sv/fi. Tests: 219 and 666 templates.
+
+</details>
+
 ## 1.32.2 – 2026-12-07
 
 **Same tabs as the Cozify Hub dashboard, and only Home Assistant's language.** With six or more tabs every tab gets an icon (the name stays as its label); with fewer tabs the names are shown as text. The dashboard has no language setting of its own any more and ignores an old one stored in a dashboard: it follows the language of Home Assistant, English if that language is not available.
