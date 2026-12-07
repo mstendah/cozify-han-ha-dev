@@ -939,7 +939,7 @@ function luxAppliancesView(m, e, l, hass, sankey) {
       ...(e.nilm_make ? [{ entity: e.nilm_make, name: T(l, "fix_make") }] : []),
       ...(e.nilm_model ? [{ entity: e.nilm_model, name: T(l, "fix_model") }] : []),
       ...(e.nilm_category ? [{ entity: e.nilm_category, name: T(l, "fix_type") }] : []),
-      ...(e.nilm_category && e.nilm_type_custom ? [{ type: "conditional", conditions: [{ entity: e.nilm_category, state: "other" }],
+      ...(e.nilm_category && e.nilm_type_custom ? [{ type: "conditional", conditions: [{ entity: e.nilm_category, state: "other" }, { entity: e.nilm_name, state_not: "" }],
         row: { entity: e.nilm_type_custom, name: T(l, "fix_type_custom") } }] : [])] };
     inside.save = { type: "conditional", conditions: [{ condition: "state", entity: e.nilm_name, state_not: "" }],
       card: luxButton({ name: T(l, "q_save"), icon: "mdi:content-save", rgb: "77,182,172", tap_action: press(e.nilm_label) }) };

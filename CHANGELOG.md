@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.38.2 – 2026-12-07
+
+**The question card stays short.** The extra "Other type" field only appears once you have started typing a name, as before.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- The conditional row for the free type text has the name-not-empty condition again.
+
+</details>
+
 ## 1.38.1 – 2026-12-07
 
 **The question card is calmer and shorter.** The frame is blue like the rest of the dashboard instead of yellow, and the name, make, model and type fields are one compact list.
