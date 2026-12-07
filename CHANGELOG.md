@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.23.1 – 2026-12-07
+
+**A problem report is plain text from top to bottom.** The packed block at the end of the mail is gone: nobody wants to send information they cannot read. The mail now has your own words, the summary, the lists behind it and the latest events, one per line, all readable. A mail link has a limited length, so the mail has the latest events only; the report file from the same page has everything, as plain text too.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `report.details()` writes the settings, the measured devices, the hints, the described appliances and the latest events as text. The mail tries 40, 25, 15 and 8 events with the lists, then 8 and 0 without, until the link is at most 6000 characters; the summary always fits.
+- The file ends with the whole report as indented JSON between the marker lines; the mail has neither the JSON nor the markers. `report.decode` and `tools/decode_report.py` read that JSON, and still read the packed block of 1.22.x.
+- One send page (`report_fits`); `report_file` is gone.
+- `docs/PROBLEM_REPORT_STANDARD.md` is now version 3.
+
+</details>
+
 ## 1.23.0 – 2026-12-07
 
 **A Cost tab on the dashboard.** One row of buttons picks the period: today, the last 24 hours, the last 7 days, this month or this year. The total cost and the electricity used for that period are shown large, then power and price right now, then the charts, which follow the same buttons, and last the cost per day, week and month.
