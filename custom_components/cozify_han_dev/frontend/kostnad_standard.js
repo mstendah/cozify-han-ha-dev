@@ -211,6 +211,7 @@ export function costView({ title = "Kostnad", path = "cost", icon = "mdi:cash-mu
   if (history.length) {
     sections.push({
       type: "grid",
+      column_span: 2,     // full width below both columns, so a tall chart column leaves no gap on a wide screen
       cards: [{ type: "heading", heading: texts.history || "Historik", heading_style: "title", icon: "mdi:history" }, ...history],
     });
   }

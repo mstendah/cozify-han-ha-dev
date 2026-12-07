@@ -43,7 +43,7 @@ The biggest update since the first release. Readings now arrive as a live stream
 
 **A Cost tab on the dashboard.** One row of buttons picks the period (today, the last 24 hours, the last 7 days, this month, this year); the total cost, the electricity used and the charts follow it. New sensors give cost and electricity used for those periods.
 
-**A Settings tab on the dashboard.** One tap opens the integration's settings or the notices and repairs, and two switches turn appliance learning and the advanced tabs (Technology and Diagnostics) on or off. Both start off. Switching appliance learning restarts the integration for a moment; refresh the page after changing the Advanced switch.
+**A Settings tab on the dashboard.** One tap opens the integration's settings or the notices and repairs, and two switches turn appliance learning and the advanced tabs (Technology and Diagnostics) on or off. Both start off. Switching appliance learning restarts the integration for a moment; refresh the page after changing the Advanced switch. The Appliances tab is shown only when appliance learning is on.
 
 **Report a problem.** *Configure → Report a problem* prepares a finished mail to support@cozify.fi: you choose what it is about and write what happened, and the data needed to find the fault is already in the mail. Home Assistant sends nothing. Your own mail app sends it, and you see everything in it first. The meter's serial number is included so that support can find the device. Network addresses, Wi-Fi name, keys and the names of rooms are never included.
 

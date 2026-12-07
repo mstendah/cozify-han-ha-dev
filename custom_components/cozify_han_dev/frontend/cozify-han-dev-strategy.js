@@ -1251,7 +1251,8 @@ class CozifyHanDashboardStrategy extends HTMLElement {
       const cost = costTab(m, e, l, lux, apex, hass);
       const advanced = !!config.advanced || !!m.advanced;     // the dashboard setting or the switch on the Settings tab
       const views = [overview(m, e, l, lux, apex, fuse, hass, advanced), ...(cost ? [cost] : []),
-        appliancesView(m, e, l, lux, hass, lux && hasSankey), settingsView(m, e, l, lux)];
+        ...(m.learning ? [appliancesView(m, e, l, lux, hass, lux && hasSankey)] : []),    // the switch is on the Settings tab
+        settingsView(m, e, l, lux)];
       if (advanced) views.push(techView(m, e, l, lux), diagnosticsView(m, e, l, hass, lux, fuse));
       if (!m.setup && views[0].sections) {
         // The setup guide has not been run: one button at the very top, gone once it has.

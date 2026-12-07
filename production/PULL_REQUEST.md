@@ -37,7 +37,7 @@ More detail on the items above. Appliance learning is still off by default; the 
 - **An appliance with its own meter** (a plug in front of it) is only named when the meter also saw the power.
 - **Setup asks about the home**: adding a HAN continues to one optional step (appliance learning on or off, heating, big appliances) and brand and model. It ends with a page about the other features and where they are. Existing installations get the same guide under *Configure → Setup guide*, pointed out once under Settings → Repairs and by a button on the dashboard until it has been run.
 
-- **Settings tab** on the dashboard: buttons to the settings (Configure) and to notices and repairs, and two switches (appliance learning, advanced tabs). Both start off.
+- **Settings tab** on the dashboard: buttons to the settings (Configure) and to notices and repairs, and two switches (appliance learning, advanced tabs). Both start off. The Appliances tab is shown only when appliance learning is on.
 
 ## Compatibility
 

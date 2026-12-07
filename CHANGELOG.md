@@ -4,6 +4,23 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.25.1 – 2026-12-07
+
+**The Appliances tab shows only when appliance learning is on.** With learning off it only said how to turn it on; the switch is now on the Settings tab, so the tab is not shown until it is needed.
+
+**The Cost tab has no empty gap on a wide screen.** The history of the cost per day now sits below both columns, in full width.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `costView` in `kostnad_standard.js`: the History section has `column_span: 2`. The same file is the Cost tab standard of the other dashboards.
+- The strategy leaves out the view `apparater` when the meter's `learning` option is off. The texts `learning_off` and `learning_off_text` are no longer used on the dashboard.
+- Tests: 189.
+
+</details>
+
 ## 1.25.0 – 2026-12-07
 
 **A Settings tab on the dashboard.** One tap opens the integration's settings (Configure) or the notices and repairs, and two switches turn appliance learning and the advanced tabs (Technology and Diagnostics) on or off, without going through the menus. It works in English, Swedish and Finnish.
