@@ -526,11 +526,9 @@ function costTab(m, e, l, lux, apex, hass) {
     { type: "statistics-graph", hide_legend: true,
     entities: [{ entity: e.cost_today, name: T(l, "cost_tab") }], stat_types: ["change"], period, days_to_show: days,
     chart_type: "bar", grid_options: { columns: "full", rows: "auto" } }] : [];
-  const history = [...bars("day", 14, T(l, "cost_per_day")), ...bars("week", 84, T(l, "cost_per_week")),
-    ...bars("month", 365, T(l, "cost_per_month"))];
   const title = T(l, "cost_tab");
   if (!(lux && apex)) {
-    // Built-in cards in the same order: heading, picker, the total, now, a graph that follows the picker, history.
+    // Built-in cards in the same order: heading, picker, the total, now, a graph that follows the picker.
     const when = (p, card) => ({ type: "conditional", conditions: [{ condition: "state", entity: sel, state: p }], card });
     const days = { "Idag": 1, "24 h": 1, "7 d": 7, "Månad": 31, "År": 365 };
     return { title, path: "kostnad", type: "sections", max_columns: 2, sections: [
@@ -544,8 +542,7 @@ function costTab(m, e, l, lux, apex, hass) {
       ...(e.pi_0 ? [{ type: "grid", cards: [
         { type: "heading", heading: T(l, "cost_charts"), heading_style: "title", icon: "mdi:chart-line" },
         ...COST_PERIODS.map((p) => when(p, full({ type: "statistics-graph", entities: [e.pi_0, ...(pr ? [pr] : [])], stat_types: ["mean"],
-          period: days[p] > 7 ? "day" : "hour", days_to_show: days[p], hide_legend: false })))] }] : []),
-      ...(history.length ? [{ type: "grid", cards: [{ type: "heading", heading: texts.history, heading_style: "title", icon: "mdi:history" }, ...history] }] : [])] };
+          period: days[p] > 7 ? "day" : "hour", days_to_show: days[p], hide_legend: false })))] }] : [])] };
   }
   const phases = [e.pi_1, e.pi_2, e.pi_3].filter(Boolean);
   const PH = ["#42a5f5", "#ffa726", "#66bb6a"];
@@ -565,7 +562,7 @@ function costTab(m, e, l, lux, apex, hass) {
   const view = costView({ title, path: "kostnad", periodEntity: sel, texts, chartsHeading: T(l, "cost_charts"),
     hero: { title: T(l, "cost_total"), values, subs, unit: CURRENCY[unit] || unit || "€" },
     now: now.length ? [full({ type: "grid", columns: now.length, square: false, cards: now })] : [],
-    charts, history });
+    charts });
   delete view.icon;                     // the other tabs of this dashboard show their names
   return view;
 }

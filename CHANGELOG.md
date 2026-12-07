@@ -8,7 +8,7 @@ Each version starts with a short summary and the answer to "Do I need to do anyt
 
 **The Appliances tab shows only when appliance learning is on.** With learning off it only said how to turn it on; the switch is now on the Settings tab, so the tab is not shown until it is needed.
 
-**The Cost tab has no empty gap on a wide screen.** The history of the cost per day now sits below both columns, in full width.
+**The Cost tab is simpler.** The history charts (cost per day, week and month) are removed; the consumption and price graphs follow the chosen period, and that is all the tab needs. This also removes the empty gap on a wide screen.
 
 **Do I need to do anything?** No.
 
