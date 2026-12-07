@@ -15,9 +15,9 @@ The biggest update since the first release, developed and run in a separate test
 
 Full release notes: [CHANGELOG.md](CHANGELOG.md).
 
-## Added on 6 December 2026
+## Also in this release
 
-All in appliance learning (still off by default); the core sensors, discovery, price and cost are unchanged.
+More detail on the items above. Appliance learning is still off by default; the core sensors, discovery, price and cost keep the behaviour of 1.0.14.
 
 - **Evidence before power**: a sauna, a charger and a water heater draw the same 7 kW. A measured charger is never guessed from a step, a sauna is named only when its temperature shows it warm, and the user's own name wins over a starter guess.
 - **Household questions** (*Configure → Household*): heating and big appliances, so that what the home does not have is never guessed.
