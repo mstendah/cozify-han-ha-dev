@@ -382,6 +382,9 @@
     "pick_event": {
       "message": "Välj först vilken händelse du vill döpa."
     },
+    "name_taken": {
+      "message": "Namnet används redan av en annan apparat."
+    },
     "enter_name": {
       "message": "Skriv först ett namn på apparaten."
     },

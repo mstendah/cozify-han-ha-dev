@@ -382,6 +382,9 @@
     "pick_event": {
       "message": "Pick the event to name first."
     },
+    "name_taken": {
+      "message": "That name is already used by another appliance."
+    },
     "enter_name": {
       "message": "Write a name for the appliance first."
     },

@@ -43,9 +43,8 @@ class NewNameText(NamingEntity, TextEntity):
 
     @property
     def available(self) -> bool:
-        """Everything can be renamed but an appliance seen in its own temperature (it has the sensor's name)."""
-        name = self._rt.editing.get("name")
-        return super().available and (not name or self._rt.source(name) != "derived")
+        """Every appliance can be renamed once it is picked."""
+        return super().available and bool(self._rt.editing.get("name"))
 
     @property
     def native_value(self) -> str:

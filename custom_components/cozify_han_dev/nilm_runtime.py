@@ -917,7 +917,21 @@ class NilmRuntime:
         if not new:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="enter_name")
         if old in self.thermal:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="measured_name")
+            # A fridge or freezer seen in its own temperature takes your name too; the temperature sensor
+            # keeps its own.
+            if new != old and new in self.appliances():
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="name_taken")
+            eid = self.thermal[old]["entity"]
+            self._meter_names[eid] = new
+            await self.hass.async_add_executor_job(self.store.allow, new)
+            self._apply_rejected()
+            await self.hass.async_add_executor_job(self.store.name_meters, [eid], new)
+            await self.hass.async_add_executor_job(self.store.rename_label, old, new)
+            if old != new:
+                self.thermal[new] = self.thermal.pop(old)      # at once; the next refresh keeps it
+            await self.async_refresh_thermal()
+            await self.async_appliances_changed()
+            return
         if old in self.metered_appliances():
             # A measured device takes your name. Give it the name of an appliance you already
             # named (the plug in front of the coffee machine) and the two are one from now on.
@@ -1061,13 +1075,13 @@ class NilmRuntime:
         return {"name": None, "new": "", "make": "", "model": "", "type": "other"}
 
     def details_of(self, name: str) -> dict:
-        """Make, model and type of an appliance: what the user typed in the fields, else what the
-        catalogue knows from the description or the household answers (empty when none)."""
+        """Make, model and type of any appliance (named, measured, recognised or seen in its own
+        temperature): what the user typed in the fields, else what the catalogue knows from a
+        description of the same kind of appliance or from the household answers. Empty when none."""
         from .nilm.signatures import find_model
-        none = {"make": "", "model": "", "type": None}
-        for item in self.entry.options.get(describe.DESCRIBED) or []:
-            if item.get("name") != name:
-                continue
+        described = self.entry.options.get(describe.DESCRIBED) or []
+
+        def read(item: dict) -> dict:
             make = (item.get("brand") or "").strip()
             model = (item.get("model") or "").strip()
             kind = (item.get("type") or "").strip() or None
@@ -1075,17 +1089,35 @@ class NilmRuntime:
                 if make and model.lower().startswith(make.lower()):
                     model = model[len(make):].strip()
                 return {"make": make, "model": model, "type": kind}
-            known = describe.understand(name, describe._all(item), item.get("ai"))["model"]
+            known = describe.understand(item.get("name") or "", describe._all(item), item.get("ai"))["model"]
             if known:
                 return {"make": known["brand"], "model": known["model"], "type": KIND_TYPE.get(known.get("kind"))}
-        kind = TYPE_KIND.get(guess_type(name))
-        typed = ((self.entry.options.get(household.MODELS) or {}).get(kind) or "").strip() if kind else ""
-        if typed:
-            known = find_model(kind, typed)
-            if known:
-                return {"make": known["brand"], "model": known["model"], "type": KIND_TYPE.get(kind)}
-            return {**none, "model": typed}
-        return none
+            return {"make": "", "model": "", "type": None}
+
+        for item in described:                      # under this very name
+            if item.get("name") == name:
+                got = read(item)
+                if got["make"] or got["model"] or got["type"]:
+                    return got
+        want = guess_type(name)
+        others = [a for a in self.appliances() if a != name]
+        if want != "other" and not any(guess_type(a) == want for a in others):
+            # described under another name, but the same kind of appliance, and the only one of its kind
+            # (with two fridges nothing is borrowed: it would be a guess about the wrong one)
+            for item in described:
+                if item.get("name") in others:
+                    continue
+                got = read(item)
+                if (got["type"] or guess_type(item.get("name") or "")) == want and (got["make"] or got["model"]):
+                    return {**got, "type": got["type"] or want}
+            kind = TYPE_KIND.get(want)
+            typed = ((self.entry.options.get(household.MODELS) or {}).get(kind) or "").strip() if kind else ""
+            if typed:
+                known = find_model(kind, typed)
+                if known:
+                    return {"make": known["brand"], "model": known["model"], "type": want}
+                return {"make": "", "model": typed, "type": want}
+        return {"make": "", "model": "", "type": None}
 
     @callback
     def async_pick_edit(self, name: str | None) -> None:
@@ -1363,7 +1395,7 @@ class NilmRuntime:
         during those runs than just before them (the median over three days), so the appliance
         is found even when its 100 W step drowns among the other steps.
         """
-        sensors = {eid: self._names.get(eid, eid) for eid, kind in self._kind.items()
+        sensors = {eid: self._meter_names.get(eid) or self._names.get(eid, eid) for eid, kind in self._kind.items()
                    if kind == "temperature" and COOL_WORDS.search(self._names.get(eid, eid))}
         power_id = er.async_get(self.hass).async_get_entity_id("sensor", DOMAIN, f"{self.entry.entry_id}_pi_0")
         if not sensors or not power_id or "recorder" not in self.hass.config.components:
@@ -1391,6 +1423,7 @@ class NilmRuntime:
         past: dict[tuple[str, str], list[float]] = {}
         notes = [f"power readings {len(power)}"]
         for eid, name in sensors.items():
+            name = self._meter_names.get(eid) or name       # renamed while the statistics were read
             temps = rows(eid)
             runs = series_mod.cooling_runs(temps)
             detail: dict = {}

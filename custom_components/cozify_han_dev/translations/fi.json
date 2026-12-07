@@ -382,6 +382,9 @@
     "pick_event": {
       "message": "Valitse ensin nimettävä tapahtuma."
     },
+    "name_taken": {
+      "message": "Nimi on jo toisen laitteen käytössä."
+    },
     "enter_name": {
       "message": "Kirjoita ensin laitteen nimi."
     },

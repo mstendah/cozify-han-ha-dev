@@ -383,3 +383,56 @@ async def test_make_and_model_given_earlier_in_words_fill_the_card_and_a_new_typ
     assert rt.details_of("Ugn")["type"] == "espresso bar"
     from custom_components.cozify_han_dev.shared import shared_appliances
     assert {"brand": "Siemens", "model": "HM876GDS6S", "type": "espresso bar"} in shared_appliances(dict(entry.options))["appliances"]
+
+
+async def test_every_kind_of_appliance_gets_the_same_filled_in_card(hass, mock_han, tmp_path):
+    """Named, metered and fridge/freezer (derived): name, make, model and type are there and filled in."""
+    from custom_components.cozify_han_dev import describe
+    mock_han()
+    described = [
+        {"name": "Ugn", "model": "", "text": "Siemens HM876GDS6S, ugn."},
+        {"name": "Kylskåp", "model": "Miele K 28202 D", "brand": "Miele", "type": "refrigerator", "text": ""},
+        {"name": "Frys", "model": "Miele FN 28262", "brand": "Miele", "type": "freezer", "text": ""},
+    ]
+    entry = await _setup(hass, {"appliance_learning": True, describe.DESCRIBED: described}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt.engine.label(rt.store.add_cycle(Cycle(1000.0, 1050.0, [0.0, 1490.0, 0.0], [0.0, 0.0, 0.0], 0.0)),
+                    "Ugn", "other")
+    await rt.async_appliances_changed()
+    rt.thermal = {"Kylskåpet": {"entity": "sensor.f", "power_w": 40, "kwh": 0.2, "cost": None, "pattern": None,
+                                "running": False, "runs_today": 3},
+                  "Frysen": {"entity": "sensor.z", "power_w": 40, "kwh": 0.2, "cost": None, "pattern": None,
+                             "running": False, "runs_today": 3}}
+    want = {"Ugn": ("Siemens", "HM876GDS6S", "oven"), "Kylskåpet": ("Miele", "K 28202 D", "refrigerator"),
+            "Frysen": ("Miele", "FN 28262", "freezer")}
+    for name, (make, model, kind) in want.items():
+        assert name in rt.appliances(), name
+        rt.async_pick_edit(name)
+        await hass.async_block_till_done()
+        assert hass.states.get("text.cozify_han_dev_new_appliance_name").state == name
+        assert hass.states.get("text.cozify_han_dev_appliance_make").state == make, name
+        assert hass.states.get("text.cozify_han_dev_appliance_model").state == model, name
+        assert rt.editing["type"] == kind, name
+    rt.async_pick_edit("Kylskåpet")                  # a fridge can be renamed too
+    rt.async_edit(new="Koksskåp")
+    await rt.async_edit_apply("rename")
+    await hass.async_block_till_done()
+    assert "Koksskåp" in rt.appliances() and "Kylskåpet" not in rt.appliances()
+    rt.async_pick_edit("Koksskåp")
+    assert (rt.editing["make"], rt.editing["model"], rt.editing["type"]) == ("Miele", "K 28202 D", "refrigerator")
+
+
+async def test_two_fridges_do_not_borrow_each_others_details_and_names_cannot_clash(hass, mock_han, tmp_path):
+    from custom_components.cozify_han_dev import describe
+    import pytest
+    from homeassistant.exceptions import HomeAssistantError
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True, describe.DESCRIBED: [
+        {"name": "Kylskåp kök", "model": "Miele K 28202 D", "brand": "Miele", "type": "refrigerator", "text": ""}]}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    base = {"power_w": 40, "kwh": 0.2, "cost": None, "pattern": None, "running": False, "runs_today": 3}
+    rt.thermal = {"Kylskåp kök": {"entity": "sensor.a", **base}, "Kylskåp garage": {"entity": "sensor.b", **base}}
+    assert rt.details_of("Kylskåp kök")["make"] == "Miele"
+    assert rt.details_of("Kylskåp garage")["make"] == ""          # not guessed from the other fridge
+    with pytest.raises(HomeAssistantError):
+        await rt.async_rename("Kylskåp garage", "Kylskåp kök")

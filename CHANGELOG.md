@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.32.5 – 2026-12-07
+
+**One edit card for every appliance.** Fridges and freezers now have a name field like all other appliances and can be renamed. Make, model and type are filled in from what you have already told it (for example the Miele fridge and the Siemens oven), also when it was written in free text. If you have two appliances of the same kind, nothing is guessed from the other one.
+
+**Do I need to do anything?** No. Refresh the dashboard page after the update.
+
+<details>
+<summary>Technical details</summary>
+
+- `nilm_runtime.py`: `details_of` reads the fields, then a description of the same type under another name (only when no other appliance has that type), then the household answers. `async_rename` renames fridges and freezers (meter alias, labels, `thermal`), refuses a name used by another appliance (`name_taken`), allows a name that was removed earlier. `async_refresh_thermal` uses the alias.
+- `text.py`: the name field is available for every picked appliance.
+- Tests: a card test over named, measured and derived appliances, a two-fridge test; 221 pass on HA 2026.2 and 2026.7, 666 templates. An Opus helper agent reviewed the diff.
+
+</details>
+
 ## 1.32.4 – 2026-12-07
 
 **Make and model for every appliance.** An appliance that is seen in its own temperature (a fridge or freezer) can be given make, model and type too. Before, its card only had the type, and no Save button.
