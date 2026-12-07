@@ -23,6 +23,8 @@ const DOMAIN = "cozify_han_dev";
 
 const STR = {
   en: {
+    n_setting_update_interval: "Update interval", n_setting_price_margin: "Price margin", n_setting_electricity_tax: "Electricity tax", n_setting_fee_energy_month: "Energy monthly fee", n_setting_fee_transfer_month: "Transfer monthly fee",
+    settings: "Settings", set_on: "On", set_off: "Off", set_learning: "Appliance learning", set_learning_d: "Experimental. Learns which appliance is running.", set_advanced: "Advanced view", set_advanced_d: "Shows the Technology and Diagnostics tabs.", set_features: "Features", set_connection: "Connection", set_price: "Price", set_sse: "Live stream", set_sse_d: "Readings arrive at once when the HAN supports it.", set_more: "More", set_configure: "Change settings", set_configure_d: "House and rooms, household, price and tariffs, update interval", set_report: "Report a problem", set_report_d: "A finished mail to support", set_repairs: "Notices and repairs", set_repairs_d: "Things that need your attention", set_note: "Switching appliance learning on or off restarts the integration for a moment. Refresh the page after changing Advanced.",
     overview: "Overview", appliances: "Appliances", tech: "Technology", diagnostics: "Diagnostics",
     power_now: "Power", price_now: "Price", phase_max: "Phases",
     phases: "Phase currents", phase: "Phase", price_power: "Price and power, today",
@@ -88,6 +90,8 @@ const STR = {
     strategy_desc: "Power, price, phases and the appliances it recognises. Switch on Advanced for technology and diagnostics.",
   },
   sv: {
+    n_setting_update_interval: "Uppdateringsintervall", n_setting_price_margin: "Prismarginal", n_setting_electricity_tax: "Elskatt", n_setting_fee_energy_month: "Elhandelns månadsavgift", n_setting_fee_transfer_month: "Överföringens månadsavgift",
+    settings: "Inställningar", set_on: "På", set_off: "Av", set_learning: "Apparatinlärning", set_learning_d: "Experimentell. Lär sig vilken apparat som går.", set_advanced: "Avancerad vy", set_advanced_d: "Visar flikarna Teknik och Diagnostik.", set_features: "Funktioner", set_connection: "Anslutning", set_price: "Pris", set_sse: "Direktström", set_sse_d: "Värdena kommer direkt när HAN stöder det.", set_more: "Mer", set_configure: "Ändra inställningar", set_configure_d: "Hus och rum, hushåll, pris och tariffer, uppdateringsintervall", set_report: "Rapportera ett fel", set_report_d: "Ett färdigt mejl till supporten", set_repairs: "Meddelanden och reparationer", set_repairs_d: "Sådant som behöver din uppmärksamhet", set_note: "När du slår på eller av apparatinlärning startar integrationen om en kort stund. Uppdatera sidan efter att du ändrat Avancerat.",
     overview: "Översikt", appliances: "Apparater", tech: "Teknik", diagnostics: "Diagnostik",
     power_now: "Effekt", price_now: "Elpris", phase_max: "Fas max",
     phases: "Fasström", phase: "Fas", price_power: "Pris och effekt i dag",
@@ -153,6 +157,8 @@ const STR = {
     strategy_desc: "Effekt, pris, faser och apparaterna den känner igen. Slå på Avancerat för teknik och diagnostik.",
   },
   fi: {
+    n_setting_update_interval: "Päivitysväli", n_setting_price_margin: "Hintamarginaali", n_setting_electricity_tax: "Sähkövero", n_setting_fee_energy_month: "Sähkön kuukausimaksu", n_setting_fee_transfer_month: "Siirron kuukausimaksu",
+    settings: "Asetukset", set_on: "Päällä", set_off: "Pois", set_learning: "Laitteiden oppiminen", set_learning_d: "Kokeellinen. Oppii, mikä laite on käynnissä.", set_advanced: "Laaja näkymä", set_advanced_d: "Näyttää Tekniikka- ja Diagnostiikka-välilehdet.", set_features: "Toiminnot", set_connection: "Yhteys", set_price: "Hinta", set_sse: "Suora virta", set_sse_d: "Lukemat tulevat heti, kun HAN tukee sitä.", set_more: "Lisää", set_configure: "Muuta asetuksia", set_configure_d: "Talo ja huoneet, kotitalous, hinta ja tariffit, päivitysväli", set_report: "Ilmoita viasta", set_report_d: "Valmis viesti tukeen", set_repairs: "Ilmoitukset ja korjaukset", set_repairs_d: "Asiat, jotka tarvitsevat huomiotasi", set_note: "Kun kytket laitteiden oppimisen päälle tai pois, integraatio käynnistyy hetkeksi uudelleen. Päivitä sivu, kun olet muuttanut Edistynyt-asetusta.",
     overview: "Yleiskatsaus", appliances: "Laitteet", tech: "Tekniikka", diagnostics: "Diagnostiikka",
     power_now: "Teho", price_now: "Hinta", phase_max: "Vaiheet",
     phases: "Vaihevirrat", phase: "Vaihe", price_power: "Hinta ja teho tänään",
@@ -1128,7 +1134,7 @@ function settingsView(m, e, l, lux) {
   const PRICE_KEYS = ["setting_price_margin", "setting_electricity_tax", "setting_fee_energy_month", "setting_fee_transfer_month"];
   // a number setting: a tile with a slider that writes the same option as Configure
   const numbers = (keys, color) => keys.filter((k) => e[k]).map((k) => ({
-    type: "tile", entity: e[k], color, features: [{ type: "numeric-input", style: "slider" }], features_position: "bottom",
+    type: "tile", entity: e[k], name: T(l, "n_" + k), color, features: [{ type: "numeric-input", style: "slider" }], features_position: "bottom",
     grid_options: { columns: 12 } }));
   const link = (key, icon, rgb, path) => (lux ? luxButton({ name: T(l, key), desc: T(l, key + "_d"), icon, rgb, tap_action: open(path) })
     : { type: "button", name: T(l, key), icon, tap_action: open(path) });

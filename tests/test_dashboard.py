@@ -266,3 +266,19 @@ def test_names_and_errors_are_escaped_in_button_card_html():
         assert needle in js, needle
     assert "tile.name = `[[[ return ${ESC_JS}(" in js
     assert not re.search(r"line\([^;]*, d\.name \+", js)
+
+
+def test_every_dashboard_text_key_exists_in_all_languages():
+    """A key used by the strategy but missing from a language shows as raw text on the dashboard."""
+    import re
+    from pathlib import Path
+    js = (Path(__file__).parent.parent / "custom_components" / "cozify_han_dev" / "frontend"
+          / "cozify-han-dev-strategy.js").read_text()
+    block = re.search(r"const STR = \{.*?\n\};", js, re.S).group(0)
+    langs = {m.group(1): set(re.findall(r"\b([A-Za-z_0-9]+):\s*\"", m.group(2)))
+             for m in re.finditer(r"\n  (en|sv|fi): \{(.*?)\n  \},?", block, re.S)}
+    used = set(re.findall(r"\bT\(l, \"([A-Za-z_0-9]+)\"", js))
+    used |= set(re.findall(r"\"(set_[a-z_]+)\"", js)) | {"settings"}
+    used |= {f"{k}_d" for k in ("set_learning", "set_advanced", "set_sse", "set_configure", "set_report", "set_repairs")}
+    for lang, keys in langs.items():
+        assert not [k for k in used if k not in keys and not k.endswith("_")], lang
