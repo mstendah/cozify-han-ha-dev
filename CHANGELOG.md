@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.37.3 – 2026-12-07
+
+**Housekeeping, nothing changes for you.** The automatic check against the newest Home Assistant versions works again in the development copy.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `tests/load_check.py` stays in the development copy, because the Tests workflow runs it; the production build leaves it out, as Cozify removed it there.
+
+</details>
+
 ## 1.37.2 – 2026-12-07
 
 **Under the hood, taking over Cozify's quality work (their Bronze quality scale update).** The integration now keeps its running state on the entry itself, registers its actions once, and names entities in the context of their device. Nothing changes in how it looks or what it does.

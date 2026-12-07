@@ -51,7 +51,7 @@ OWNED = ["README.md", "CHANGELOG.md", "AGENTS.md", "hacs.json", "pytest.ini", "r
          "custom_components/cozify_han/brand"]
 DEV_ONLY = {"language_model.py", "test_language_model.py"}
 LM_KEYS = {"language_model_url", "language_model_name"}   # options of the own language model
-SKIP = {"__pycache__", ".pytest_cache", "make_production.py", "MODEL_HANDOVER.md", "community.json.sig", "icon.png", *DEV_ONLY}   # the dev signature is not valid for production   # the model project's working notes stay in the dev copy
+SKIP = {"__pycache__", ".pytest_cache", "make_production.py", "MODEL_HANDOVER.md", "community.json.sig", "icon.png", "load_check.py", *DEV_ONLY}   # the dev signature is not valid for production   # the model project's working notes stay in the dev copy
 # Phrases that only make sense in the dev copy; checked after renaming.
 FORBIDDEN = re.compile(r"cozify_han_dev|cozify-han-dev|Cozify HAN [Dd]ev\b|[\w)] \(dev\)|mstendah|dev-only|language_model|LM_URL")
 
