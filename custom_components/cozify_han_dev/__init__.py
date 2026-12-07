@@ -27,6 +27,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from .report import async_setup_report
     async_setup_report(hass)    # report a problem: the mail and file are prepared here, sent by the user
     from .ai import AI_TASK, async_register_service
+    from .shared import async_register_service as register_shared
+    await register_shared(hass)        # export_shared: brand, model and type only
     if AI_TASK:
         await async_register_service(hass)
     await async_setup_nilm(hass, entry)

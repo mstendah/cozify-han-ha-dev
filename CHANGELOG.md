@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.30.0 – 2026-12-07
+
+**What may be shared is brand, model and type, nothing else.** The new action `cozify_han_dev.export_shared` lists the appliances of a home as "Harvia, Kivi PI70, electric sauna heater". Your own names for appliances, the free text you wrote, rooms, times and readings are never in it. Only brands and models that the catalogue knows are listed, so nothing private can come along from a typed text.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- New `shared.py` with `shared_appliances(options)`: the household models (`household_models`, matched with `find_model`) and the described appliances (the catalogue entry that `describe.understand` finds); type names from the catalogue's kind. Unknown typed models are counted in `not_in_catalogue`.
+- Service `export_shared` (response only, optional `entry_id`), registered in every build, production too.
+- `docs/APPLIANCE_LEARNING.md`: the section "What can be shared between users".
+- Tests: 216.
+
+</details>
+
 ## 1.29.0 – 2026-12-07
 
 **The fixes from Cozify's code review are in.** Remo Kallio reviewed the integration for release at Cozify and made changes in Cozify's repository (release candidate 1.1.0-rc2). They are all here now, so that this copy and Cozify's stay the same: the live stream no longer reconnects every 5 seconds and the pushed value wins; energy is counted even when the HAN has no price; appliance learning cannot take the meter down and runs for one HAN at a time, with one database per HAN; names and errors are escaped in the dashboard's HTML; prices fill from recorded energy where no price was recorded; the code, view paths and period keys are in English (`today`, `24h`, `7d`, `month`, `year`; views `cost`, `appliances`, `technology`); private details are gone from tests and data; Marketplace instead of HACS in the texts; and Cozify's wording of the support note.
