@@ -31,24 +31,26 @@ More detail on the items above. Appliance learning is still off by default; the 
 - **Three languages**: English by default; Swedish and Finnish for the pages, the repair notices, the entity names and the dashboard. Entity ids are the same in every language.
 - **A note about support** on the setup and Configure pages, the Diagnostics view and in the README: not covered by the professional support of Cozify, a contribution to the ecosystem supported on a best-effort basis, open to the community.
 - **Cost tab**: a period picker (today, 24 h, 7 d, month, year) that the total and every chart follow, with new cost and energy sensors for the last 24 hours, the last 7 days and this year (`partial` until the history covers the window).
-- **Report a problem**: *Configure → Report a problem* prepares a finished mail to support@cozify.fi with the data needed to find the fault, sent by the user from their own mail app. The mail is plain text from top to bottom (a summary, the lists behind it and the latest events); a report file has all the details. Nothing is sent by the integration, and no serial number, address, Wi-Fi name, key, entity id or room name is included. The subject is `Cozify HAN HomeAssistant: <area> (<version>)`. See `docs/PROBLEM_REPORT.md` and `docs/PROBLEM_REPORT_STANDARD.md` (shared with the Cozify HUB integration).
+- **Report a problem**: *Configure → Report a problem* prepares a finished mail to support@cozify.fi with the data needed to find the fault, sent by the user from their own mail app. The mail is plain text from top to bottom (a summary, the lists behind it and the latest events); a report file has all the details. Nothing is sent by the integration, and the meter's serial number is included so that support can find the device, but no address, Wi-Fi name, key, entity id or room name is. The subject is `Cozify HAN HomeAssistant: <area> (<version>)`. See `docs/PROBLEM_REPORT.md` and `docs/PROBLEM_REPORT_STANDARD.md` (shared with the Cozify HUB integration).
 - **Hints must be possible**: a device that changed together with the consumption is only counted as a hint when its name allows it; a fridge thermometer is never a hint for a 6 kW three-phase step.
 - **Tell about an appliance**: a name, the brand and model, and one free text per appliance (what, how, when), nothing technical. What is understood (word list in `nilm/library/words.json`, Swedish, Finnish and English) improves the first guess under the user's own name.
 - **An appliance with its own meter** (a plug in front of it) is only named when the meter also saw the power.
 - **Setup asks about the home**: adding a HAN continues to one optional step (appliance learning on or off, heating, big appliances) and brand and model. It ends with a page about the other features and where they are. Existing installations get the same guide under *Configure → Setup guide*, pointed out once under Settings → Repairs and by a button on the dashboard until it has been run.
+
+- **Settings tab** on the dashboard: buttons to the settings (Configure) and to notices and repairs, and two switches (appliance learning, advanced tabs). Both start off.
 
 ## Compatibility
 
 Nothing is renamed and no history is lost when upgrading from 1.0.14:
 
 - Same domain (`cozify_han`), device identifier (MAC), entity unique ids, entity ids, names, device classes, units and state classes. Verified by `tests/test_compat_1_0_14.py`, which compares all 49 entities and the device with a snapshot recorded from 1.0.14 against the same mocked HAN.
-- New entities for everyone: *Current Electricity Price*, *Data Source* (diagnostic) and the price and cost sensors (they show the HAN's own price until *Price and tariffs* is filled in). Everything else new appears only when appliance learning is switched on.
+- New entities for everyone: *Current Electricity Price*, *Data Source* (diagnostic), the switches *Appliance Learning* and *Advanced Dashboard* (both off) and the price and cost sensors (they show the HAN's own price until *Price and tariffs* is filled in). Everything else new appears only when appliance learning is switched on.
 - Existing config entries get the HAN's serial number as their unique id at the first start; discovery recognises them by address meanwhile, so they are not offered again.
 - Behaviour change: the live stream is on by default. Firmware without `/sse` answers 404 and is polled exactly as before (checked again every 15 minutes). It can be switched off under **Configure**.
 
 ## Testing
 
-- 186 automated tests (pytest-homeassistant-custom-component): config flow and discovery, caching, SSE parsing, reconnect and fallback, price sensor, price and cost with the tariff guide, appliance learning, history learning with the recorder, naming entities, the dashboard websocket command, and the 1.0.14 compatibility check.
+- 189 automated tests (pytest-homeassistant-custom-component): config flow and discovery, caching, SSE parsing, reconnect and fallback, price sensor, price and cost with the tariff guide, appliance learning, history learning with the recorder, naming entities, the dashboard websocket command, and the 1.0.14 compatibility check.
 - New workflow `.github/workflows/tests.yml` runs them on every push and pull request, next to the existing hassfest and HACS validation.
 - In daily use on a real installation (firmware 1.0.1.17, three phases, two EV chargers, sauna, heat pumps) since November 2026.
 

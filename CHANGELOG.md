@@ -4,6 +4,24 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.25.0 – 2026-12-07
+
+**A Settings tab on the dashboard.** One tap opens the integration's settings (Configure) or the notices and repairs, and two switches turn appliance learning and the advanced tabs (Technology and Diagnostics) on or off, without going through the menus. It works in English, Swedish and Finnish.
+
+**The serial number is in the problem report.** The mail to support and the report file now say which meter it is about, so that support can find the device. Network addresses, Wi-Fi name, keys and the names of rooms are still never included, and the texts on the page say so.
+
+**Do I need to do anything?** No. Both switches start off, as before. Switching appliance learning on or off restarts the integration for a moment, like changing it under Configure. Refresh the page after changing the Advanced switch.
+
+<details>
+<summary>Technical details</summary>
+
+- New `switch` platform with two entities per meter, `Appliance Learning` and `Advanced Dashboard` (names in en, sv, fi; ids in English). They write the options `appliance_learning` and `dashboard_advanced` (new); `dashboard_advanced` is read by the dashboard strategy through the websocket command, in addition to the dashboard's own `advanced` setting.
+- Strategy: the view `installningar` (title "Settings"), with `settings`, `set_*` texts in all three languages.
+- `report.py`: `_serial` reads the meter's `Serial Number` sensor and adds `data.meter.serial` after the scrubbing; the summary line "Meter" starts with it. The standard `docs/PROBLEM_REPORT_STANDARD.md` is changed: the device serial is the one identifier sent on purpose.
+- Tests: 189 (a new file for the switches, a new test for the serial number; the privacy test still searches the whole report for the MAC address, host and entry id).
+
+</details>
+
 ## 1.24.1 – 2026-12-07
 
 **A quiet fix in the log.** When the integration was reloaded after Home Assistant had started, the log showed an error "Unable to remove unknown job listener". It did no harm, but it is gone now.
