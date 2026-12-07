@@ -40,7 +40,11 @@ A scheduled workflow runs `tools/build_community.py`:
 
 1. Read rows from the receiver's store, normalise brand and model like the catalogue.
 2. Count distinct ids inside **one** 90-day window (homes, not months). An id counts only from its second upload day, so a burst of new ids does not count.
-3. Publish an entry only at 10 or more distinct ids. The count is shown as 10, 25, 50+. Profiles are the median of the contributors' medians, rounded coarsely as above.
+3. Thresholds are low at first, because early on there are few homes, and grow with the user base:
+   - A make, model and type is listed when at least 2 distinct homes contributed it. A model name is public product information, and the file never says which home had it, so a small fixed floor is enough and does not shut out rare models later.
+   - A usage profile (power, run length, part of day) is added when at least `max(3, 5 %)` of the homes that contributed that type agree within the rounding steps. The percentage keeps the profile meaningful as the base grows; the floor of 3 keeps a single home from being read from it.
+   - Each entry carries a confidence label (`early` below 10 homes, `normal` from 10) so the integration treats early entries as hints only (prefill and recognition hints, never confirmed).
+   - The thresholds are constants in `tools/build_community.py` and can be raised in one place when the base is larger.
 4. Flag bursts (many new ids for one model within days) in the pull request for the maintainer.
 5. Open a pull request; a maintainer reads and merges; the release is signed by the maintainer's key (kept off the repo). Nothing publishes automatically.
 
