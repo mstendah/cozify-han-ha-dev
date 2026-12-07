@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.22.2 – 2026-12-07
+
+*Where the electricity went* has a period picker: today, the last 7 days or this month. Three small buttons sit beside the heading, so the view is no longer than before.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- New entity `select.…_consumption_period` (`nilm_period`: `today`, `week`, `month`); the choice is not kept over a restart.
+- Each appliance has `energy_week_kwh` and `energy_month_kwh`, *Consumption Today* has `week_total_kwh` and `month_total_kwh`, and *Always On Power* has the same two energy attributes, so the chart card can read one attribute per period.
+- Dashboard strategy: one chart per period in conditional cards on the select; the list shown without the chart card follows the same choice.
+- Tests: 169.
+
+</details>
+
 ## 1.22.1 – 2026-12-07
 
 Two corrections to *Report a problem* after the first test on a real home.
