@@ -280,7 +280,13 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
             if name:
                 saved = [d for d in saved if (d.get("name") or "").strip().lower() != name.lower()]
                 if text or model:           # nothing but the name removes the appliance
-                    saved.append({"name": name, "model": model, "text": text})
+                    item = {"name": name, "model": model, "text": text}
+                    from .ai import AI_ENTITY, AI_TASK, async_understand
+                    got = await async_understand(
+                        self.hass, self.config_entry.options.get(AI_ENTITY) if AI_TASK else None, name, model, text)
+                    if got:
+                        item["ai"] = got    # what the user's own AI Task made of the words (checked)
+                    saved.append(item)
             return self._save({DESCRIBED: saved})
         listed = "\n".join(
             f"- **{d['name']}**" + (f" ({d['model']})" if d.get("model") else "") + (f": {d['text']}" if d.get("text") else "")
@@ -443,10 +449,12 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
     async def async_step_general(self, user_input=None):
         """Update interval, live stream and appliance learning."""
         if user_input is not None:
-            return self._save(user_input)
+            from .ai import AI_TASK
+            return self._save({**({"ai_task_entity": ""} if AI_TASK else {}), **user_input})   # emptied = off
 
         opts = self.config_entry.options
         current_interval = opts.get("update_interval", DEFAULT_INTERVAL)
+        from .ai import AI_TASK
 
         return self.async_show_form(
             step_id="general",
@@ -479,5 +487,9 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                     "appliance_exclude_entities",
                     default=opts.get("appliance_exclude_entities", [])
                 ): selector.EntitySelector(selector.EntitySelectorConfig(multiple=True)),
+                **({vol.Optional(
+                    "ai_task_entity",
+                    description={"suggested_value": opts.get("ai_task_entity") or None}
+                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task"))} if AI_TASK else {}),
             })
         )

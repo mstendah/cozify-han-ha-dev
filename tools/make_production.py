@@ -69,7 +69,11 @@ def write(src: Path, dst: Path) -> None:
     dst = dst.with_name(rename(dst.name))
     dst.parent.mkdir(parents=True, exist_ok=True)
     if src.suffix in TEXT_SUFFIXES:
-        dst.write_text(rename(src.read_text(encoding="utf-8")), encoding="utf-8")
+        text = rename(src.read_text(encoding="utf-8"))
+        if src.name == "ai.py":             # the AI Task help is not part of the production build yet
+            assert "AI_TASK = True" in text
+            text = text.replace("AI_TASK = True", "AI_TASK = False")
+        dst.write_text(text, encoding="utf-8")
     else:
         shutil.copy2(src, dst)
 

@@ -4,6 +4,25 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.26.0 – 2026-12-07
+
+**Use your own AI service (optional, off by default).** Under *Configure → Integration* you can pick one of the AI Task services of Home Assistant (for example Claude or Google). When you describe an appliance in your own words, that service helps understand what kind of appliance it is, when it is used and how long it runs. It only fills in what the built-in word list did not understand. Only the words you wrote about the appliance (name, brand, model, text) are sent, nothing else; with a cloud service they leave your home. Leave the field empty and everything stays local, as before.
+
+**Short blips are no longer named by guess.** A coffee machine or kettle switched on for a few seconds was named "toaster" from a single earlier example. Events shorter than 15 seconds are now named automatically only from an appliance you have named at least three times, and a name learned from one single example needs a clearer fit. The rest stay unnamed for you to name.
+
+**Do I need to do anything?** No. To try the AI service, pick it under *Configure → Integration → Your own AI service*.
+
+<details>
+<summary>Technical details</summary>
+
+- New `ai.py`: `async_understand` calls `ai_task.generate_data` (structured answer: kind from `words.json`, night or day, minutes) with a 40 s timeout; `clean()` keeps only a known kind, `night`/`day` and a sane span. Any failure returns `{}`.
+- `describe.understand(name, text, ai)`: the word list wins; the AI answer only fills a missing kind, time of day or duration. The answer is stored as `ai` on the described appliance and exported as `by_ai`.
+- Option `ai_task_entity` (entity selector for the `ai_task` domain) in the `general` step; emptying it switches the feature off. `AI_TASK` in `ai.py` is set to `False` by `tools/make_production.py`, so the production build has neither the field nor the call.
+- `NilmEngine.too_weak` in `reclassify`: events under 15 s need a signature with at least 3 examples; a signature with one example needs a score of 0.65.
+- Tests: 196.
+
+</details>
+
 ## 1.25.1 – 2026-12-07
 
 **The Appliances tab shows only when appliance learning is on.** With learning off it only said how to turn it on; the switch is now on the Settings tab, so the tab is not shown until it is needed.
@@ -17,7 +36,7 @@ Each version starts with a short summary and the answer to "Do I need to do anyt
 <details>
 <summary>Technical details</summary>
 
-- `costView` in `kostnad_standard.js`: the History section has `column_span: 2`. The same file is the Cost tab standard of the other dashboards.
+- `costTab` no longer builds the history charts and `costView` is called without `history` (the parameter is kept for the other dashboards that use the same standard file).
 - The strategy leaves out the view `apparater` when the meter's `learning` option is off. The texts `learning_off` and `learning_off_text` are no longer used on the dashboard.
 - Tests: 189.
 
