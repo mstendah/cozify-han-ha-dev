@@ -4,6 +4,19 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.33.1 – 2026-12-07
+
+**One switch for the shared library.** Share my appliances and Shared library are now one switch, **Shared library**: if you join, you give make, model and type (and a small anonymous usage summary) and you also get what other users share. It is off until you switch it on, and the card shows what you give and what you get.
+
+**Do I need to do anything?** No. Refresh the dashboard page after the update.
+
+<details>
+<summary>Technical details</summary>
+
+- `switch.py`: one `Shared Library` switch (`setting_share`); the `setting_use_library` entity of 1.33.0 is removed from the registry. `library_sync.py`: `use_library` follows `share`, the pull runs only when joined. Dashboard card with a living description. Tests: 243 on HA 2026.2 and 2026.7, 678 templates.
+
+</details>
+
 ## 1.33.0 – 2026-12-07
 
 **A shared appliance library.** Cozify HAN now recognises more appliances with a library that other users help to build. The library is downloaded about once a day from the project's repository, checked with a digital signature, and used after the built-in one. You can help it grow: a new switch on the Settings tab, **Share my appliances**, shares only the make, model and type of your appliances and a small anonymous summary of how they are used (typical power, length of a run, part of the day), never your own names, times, rooms or readings. It is **off until you switch it on**, and the card shows exactly what would be shared first. Nothing is sent yet: the receiving side does not exist, so the switch only prepares.
@@ -14,7 +27,7 @@ Each version starts with a short summary and the answer to "Do I need to do anyt
 <summary>Technical details</summary>
 
 - `library_core.py` (pure: checks, limits, ed25519 verification), `library_sync.py` (pull with ETag, 1 MB cap, random timing, `Store`, preferences), `contribute.py` (filters, usage summary with medians and coarse steps, rotating random id, dormant until `CONTRIBUTE_URL` is set), `appliance_types.py` (the type list, shared with the tools). Community entries are matched exactly and after the shipped catalogue (`signatures.set_community`).
-- Switches `Shared Library` and `Share My Appliances` (kept in `.storage`, no reload) with a living description on the Settings tab; first-run notice in en/sv/fi.
+- One switch (kept in `.storage`, no reload) with a living description on the Settings tab; first-run notice in en/sv/fi.
 - `tools/build_community.py` (thresholds: listed from 2 homes, profile from max(3, 5 %), early below 10 homes, burst flags), `tools/sign_community.py`, `.github/workflows/library.yml` (does nothing until a receiver is configured), starter `nilm/library/community.json` and its signature. Design: `docs/LIBRARY_SHARING.md`.
 - `make_production.py` leaves out the dev signature and takes the production public key from `production/library_public_key.txt`.
 - Tests: 243 on HA 2026.2 and 2026.7, 690 dashboard templates.

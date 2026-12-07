@@ -19,10 +19,14 @@ async def async_setup_entry(hass, entry, async_add_entities):
         OptionSwitch(coordinator, entry, info, "appliance_learning", "Appliance Learning", "mdi:brain"),
         OptionSwitch(coordinator, entry, info, "dashboard_advanced", "Advanced Dashboard", "mdi:tune-variant"),
         OptionSwitch(coordinator, entry, info, "prefer_sse", "Live Stream", "mdi:broadcast", default=True),
-        *([LibrarySwitch(coordinator, entry, info, lib, "use_library", "Shared Library", "mdi:book-open-variant"),
-           LibrarySwitch(coordinator, entry, info, lib, "share", "Share My Appliances", "mdi:share-variant-outline")]
+        *([LibrarySwitch(coordinator, entry, info, lib, "share", "Shared Library", "mdi:book-open-variant")]
           if (lib := hass.data.get(DOMAIN, {}).get("library")) else []),
     ])
+    from homeassistant.helpers import entity_registry as er       # the second switch of 1.33.0 is gone
+    reg = er.async_get(hass)
+    old = reg.async_get_entity_id("switch", DOMAIN, f"{entry.entry_id}_setting_use_library")
+    if old:
+        reg.async_remove(old)
 
 
 class OptionSwitch(CozifyBaseEntity, SwitchEntity):
@@ -58,7 +62,7 @@ class OptionSwitch(CozifyBaseEntity, SwitchEntity):
 
 
 class LibrarySwitch(CozifyBaseEntity, SwitchEntity):
-    """Use the shared library, and share my list. Kept in the integration's own storage: no reload."""
+    """Join the shared library: share my list and use what others share. Kept in the integration's own storage: no reload."""
 
     _attr_should_poll = False
     _attr_entity_category = EntityCategory.CONFIG
@@ -74,7 +78,7 @@ class LibrarySwitch(CozifyBaseEntity, SwitchEntity):
         await super().async_added_to_hass()
         self._lib.add_listener(self._refresh)
         self._rows: list = []
-        if self._pref == "share":           # the preview includes the usage summary, read from the learning store
+        if True:                            # the preview includes the usage summary, read from the learning store
             from homeassistant.helpers.event import async_call_later, async_track_time_interval
             self.async_on_remove(async_call_later(self.hass, 45, self._load_rows))
             self.async_on_remove(async_track_time_interval(self.hass, self._load_rows, timedelta(hours=1)))
@@ -92,24 +96,21 @@ class LibrarySwitch(CozifyBaseEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool:
-        return self._lib.use_library if self._pref == "use_library" else self._lib.share
+        return self._lib.share
 
     @property
     def extra_state_attributes(self) -> dict:
-        if self._pref == "use_library":
-            return self._lib.status()
         from . import contribute
         items = contribute.appliances(dict(self._entry_ref.options), self._rows)
-        return {"preview": contribute.preview(items), "count": len(items),
+        return {**self._lib.status(), "preview": contribute.preview(items), "count": len(items),
                 "sending": contribute.may_send(self._lib), "receiver_set": bool(contribute.CONTRIBUTE_URL)}
 
     async def async_turn_on(self, **kwargs) -> None:
-        self._lib.set_pref(self._pref, True)
-        if self._pref == "use_library":
-            self.hass.async_create_task(self._lib.async_pull())
+        self._lib.set_pref("share", True)
+        self.hass.async_create_task(self._lib.async_pull())
 
     async def async_turn_off(self, **kwargs) -> None:
-        self._lib.set_pref(self._pref, False)
+        self._lib.set_pref("share", False)
 
     def _handle_coordinator_update(self) -> None:
         """Nothing here changes with the meter readings."""

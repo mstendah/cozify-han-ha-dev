@@ -42,7 +42,6 @@ class Library:
     # --- preferences and state --------------------------------------------------
     async def async_load(self) -> None:
         self.data = await self._store.async_load() or {}
-        self.data.setdefault("use_library", True)
         self.data.setdefault("share", False)       # sharing is the user's own choice: off until switched on
         self.models = [m for m in (self.data.get("models") or []) if isinstance(m, dict)]
         self._apply()
@@ -59,7 +58,8 @@ class Library:
 
     @property
     def use_library(self) -> bool:
-        return bool(self.data.get("use_library", True))
+        """One choice: whoever shares also gets what the others share, and the other way round."""
+        return self.share
 
     @property
     def share(self) -> bool:
@@ -67,7 +67,7 @@ class Library:
 
     def set_pref(self, key: str, value: bool) -> None:
         self.data[key] = bool(value)
-        if key == "use_library":
+        if key == "share":
             self._apply()
         self._save_later()
         self._changed()
@@ -164,19 +164,19 @@ async def async_setup_library(hass: HomeAssistant) -> Library:
 NOTICE = {
     "en": ("Help the appliance library grow",
            "Cozify HAN now recognises more appliances with a library that other users have helped to build. "
-           "You can help too, with one tap: switch on Share my appliances on the Settings tab of the Cozify HAN "
+           "You can join with one tap, and you also get what others share: switch on Shared library on the Settings tab of the Cozify HAN "
            "dashboard. Only the make, model and type of your appliances and a small anonymous summary of how they are "
            "used are shared, never your own names, times, rooms or readings. You see exactly what would be shared first. "
            "It stays off until you switch it on."),
     "sv": ("Hjälp apparatbiblioteket att växa",
            "Cozify HAN känner nu igen fler apparater med ett bibliotek som andra användare har hjälpt till att bygga. "
-           "Du kan hjälpa till med ett tryck: slå på Dela mina apparater på fliken Inställningar i Cozify HAN-panelen. "
+           "Du kan vara med med ett tryck och får också det andra delar: slå på Delat bibliotek på fliken Inställningar i Cozify HAN-panelen. "
            "Bara fabrikat, modell och typ för dina apparater och en liten anonym sammanfattning av hur de används delas, "
            "aldrig dina egna namn, tider, rum eller värden. Du ser först exakt vad som skulle delas. "
            "Det är av tills du slår på det."),
     "fi": ("Auta laitekirjastoa kasvamaan",
            "Cozify HAN tunnistaa nyt useampia laitteita kirjastolla, jota muut käyttäjät ovat auttaneet rakentamaan. "
-           "Voit auttaa yhdellä napautuksella: kytke päälle Jaa laitteeni Cozify HAN -paneelin Asetukset-välilehdellä. "
+           "Voit liittyä yhdellä napautuksella ja saat myös sen, mitä muut jakavat: kytke päälle Jaettu kirjasto Cozify HAN -paneelin Asetukset-välilehdellä. "
            "Jaetaan vain laitteidesi merkki, malli ja tyyppi sekä pieni nimetön yhteenveto käytöstä, ei koskaan omia "
            "nimiäsi, aikoja, huoneita tai lukemia. Näet ensin tarkasti, mitä jaettaisiin. "
            "Se on pois päältä, kunnes kytket sen päälle."),

@@ -12,10 +12,9 @@ Never: appliance names, free text, rooms, timestamps, dates, run lists, readings
 
 The client filters before the preview and before sending (not only on the server): the type is one of the fixed type list or a custom type of letters, digits and spaces (max 30), brand and model max 40 characters, letters, digits and `-_./+ `, no `@`, no `://`, not digits only. Entries failing the filter are not shown and not sent. A test proves that the bytes sent equal the preview.
 
-## Two separate switches
+## One switch
 
-- **Use the shared library** (pull): on by default. It only receives; nothing leaves the home.
-- **Share my appliances** (contribute): **off by default**. Sharing is the user's own choice, so there is no legal question about a preselected consent. The design makes it very easy and attractive to switch on: the card is the first one in Features on the Settings tab, glowing, with the text "Tap to help the library grow. Only make, model and type, you see it first"; a one-time notice (in the user's language) invites the user to switch it on with one tap; and the card shows the preview of exactly what would be shared. Switching on is one tap; sending starts at once (when a receiver exists).
+**Shared library** is one switch, **off by default**: whoever joins gives their list and also gets what the others share. Receiving is the reward for giving, so nobody gets the community library without taking part, and nothing leaves the home before the user switches it on, so there is no preselected consent. The card is the first one in Features on the Settings tab, glowing, with the text "Tap to join: give make, model and type, get what others share. You see it first"; a one-time notice (in the user's language) invites the user to join with one tap; the card shows what is given and what is received. Sending starts at once when a receiver exists.
 
 ## Pull (library to every home)
 

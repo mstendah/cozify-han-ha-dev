@@ -67,6 +67,7 @@ async def _lib(hass, aioclient_mock, files):
     lib = ls.Library(hass)
     await lib.async_load()
     lib.public_key = PUB
+    lib.data["share"] = True                      # joined: one switch gives and receives
     for name, (status, body) in files.items():
         aioclient_mock.get(lib.url(name), status=status, content=body, headers={"ETag": '"v1"'})
     return lib
@@ -89,7 +90,7 @@ async def test_pull_keeps_a_signed_library_and_survives_failures(hass, aioclient
         aioclient_mock.clear_requests()                                   # not published yet
         aioclient_mock.get(lib.url("community.json"), status=404)
         assert await lib.async_pull() == "not_published"
-        lib.set_pref("use_library", False)                                # switched off: it is not used
+        lib.set_pref("share", False)                                      # switched off: it is not used
         assert signatures.find_model("dishwasher", "Acme ZX 9000 Pro") is None
         assert await lib.async_pull() == "off"
     finally:
@@ -148,6 +149,7 @@ def test_the_random_id_changes_every_ninety_days():
 async def test_nothing_is_sent_without_a_receiver_and_the_users_own_switch(hass, aioclient_mock, monkeypatch):
     lib = await _lib(hass, aioclient_mock, {})
     aioclient_mock.post("https://receiver.invalid/in", status=200)
+    lib.set_pref("share", False)
     assert not lib.share                                                                          # off until the user says so
     lib.set_pref("share", True)
     assert await contribute.async_contribute(hass, lib, OPTIONS, None) == "dormant"              # no receiver set
@@ -166,16 +168,15 @@ async def test_first_run_notice_is_said_once_and_the_switches_exist(hass, mock_h
     mock_han()
     entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
     lib = hass.data[DOMAIN]["library"]
-    assert lib.data["notice_ts"] and lib.use_library and not lib.share      # the library is used, sharing is off
+    assert lib.data["notice_ts"] and not lib.share and not lib.use_library      # off until the user joins: one switch
     notes = [s for s in hass.states.async_all("persistent_notification")] or []
     assert len(notes) <= 1
-    ids = [s.entity_id for s in hass.states.async_all("switch") if "shared_library" in s.entity_id or "share_my" in s.entity_id]
-    assert len(ids) == 2
-    share = next(i for i in ids if "share_my" in i)
-    assert "Acme" not in hass.states.get(share).attributes["preview"]          # nothing described yet: nothing to show
+    ids = [s.entity_id for s in hass.states.async_all("switch") if "shared_library" in s.entity_id]
+    assert len(ids) == 1
+    share = ids[0]
     assert hass.states.get(share).state == "off"
     await hass.services.async_call("switch", "turn_on", {"entity_id": share}, blocking=True)
-    assert lib.share and hass.states.get(share).state == "on"
+    assert lib.share and lib.use_library and hass.states.get(share).state == "on"
     await hass.services.async_call("switch", "turn_off", {"entity_id": share}, blocking=True)
     assert not lib.share
     assert entry.state.name == "LOADED"                                           # no reload
