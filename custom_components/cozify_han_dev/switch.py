@@ -1,4 +1,4 @@
-"""Two switches for the Settings tab of the dashboard: appliance learning and the advanced tabs."""
+"""Switches for the Settings tab of the dashboard: appliance learning, the advanced tabs and the live stream."""
 from __future__ import annotations
 
 from homeassistant.components.switch import SwitchEntity
@@ -16,6 +16,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([
         OptionSwitch(coordinator, entry, info, "appliance_learning", "Appliance Learning", "mdi:brain"),
         OptionSwitch(coordinator, entry, info, "dashboard_advanced", "Advanced Dashboard", "mdi:tune-variant"),
+        OptionSwitch(coordinator, entry, info, "prefer_sse", "Live Stream", "mdi:broadcast", default=True),
     ])
 
 
@@ -25,16 +26,18 @@ class OptionSwitch(CozifyBaseEntity, SwitchEntity):
     _attr_should_poll = False
     _attr_entity_category = EntityCategory.CONFIG
 
-    def __init__(self, coordinator, entry, device_info_data, option: str, name: str, icon: str) -> None:
+    def __init__(self, coordinator, entry, device_info_data, option: str, name: str, icon: str,
+                 default: bool = False) -> None:
         super().__init__(coordinator, entry, device_info_data)
         self._option = option
+        self._default = default
         self._attr_name = f"Cozify HAN Dev {name}"
         self._attr_unique_id = f"{entry.entry_id}_setting_{option}"
         self._attr_icon = icon
 
     @property
     def is_on(self) -> bool:
-        return bool(self._entry.options.get(self._option))
+        return bool(self._entry.options.get(self._option, self._default))
 
     def _set(self, value: bool) -> None:
         self.hass.config_entries.async_update_entry(self._entry, options={**self._entry.options, self._option: value})

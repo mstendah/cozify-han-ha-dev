@@ -36,3 +36,23 @@ async def test_turning_a_switch_on_changes_only_that_option(hass, mock_han, tmp_
                                    blocking=True)
     await hass.async_block_till_done()
     assert entry.options["dashboard_advanced"] is False
+
+
+async def test_the_live_stream_switch_starts_on_and_the_numbers_write_the_same_options(hass, mock_han, tmp_path):
+    mock_han()
+    entry = await _setup(hass, {}, tmp_path)
+    reg = er.async_get(hass)
+    sse = _switch(hass, entry, "prefer_sse")
+    assert hass.states.get(sse).state == "on"
+    await hass.services.async_call("switch", "turn_off", {"entity_id": sse}, blocking=True)
+    await hass.async_block_till_done()
+    assert entry.options["prefer_sse"] is False
+    number = reg.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_setting_price_margin")
+    assert number and float(hass.states.get(number).state) == 0.0
+    await hass.services.async_call("number", "set_value", {"entity_id": number, "value": 0.45}, blocking=True)
+    await hass.async_block_till_done()
+    assert entry.options["price_margin"] == 0.45          # a number, which the price code reads with float()
+    interval = reg.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_setting_update_interval")
+    await hass.services.async_call("number", "set_value", {"entity_id": interval, "value": 20}, blocking=True)
+    await hass.async_block_till_done()
+    assert entry.options["update_interval"] == 20 and isinstance(entry.options["update_interval"], int)

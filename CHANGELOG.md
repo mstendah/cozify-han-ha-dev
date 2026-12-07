@@ -4,6 +4,23 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.28.0 – 2026-12-07
+
+**Change the common settings straight from the dashboard.** The Settings tab now has the update interval and the live stream switch (*Connection*) and the price extras (*Price*: margin, electricity tax, and the monthly fees of the energy and the transfer) as sliders and switches. They change the same settings as *Configure*, so the two always agree. House and rooms and the household stay in *Configure* for now.
+
+**Do I need to do anything?** No. Changing a setting restarts the integration for a moment, as in *Configure*.
+
+<details>
+<summary>Technical details</summary>
+
+- New `number.py`: `OptionNumber` entities (category config) for `update_interval` (stored as an integer), `price_margin`, `electricity_tax`, `fee_energy_month`, `fee_transfer_month` (stored as numbers; the price code reads them with `float()`); unique ids `{entry_id}_setting_{option}`.
+- `switch.py`: a third switch, `prefer_sse`, which is on by default as in Configure.
+- The strategy's `settingsView` adds the groups with `tile` cards and the `numeric-input` slider feature.
+- Names in `entity_names.json` for sv and fi.
+- Tests: 202.
+
+</details>
+
 ## 1.27.0 – 2026-12-07
 
 **Use your own language model server (optional, off by default).** Under *Configure → Integration* you can give the address of a local language model server that speaks the OpenAI format (for example llama-server or Ollama). When you describe an appliance, the model helps understand what kind it is and how long it runs. If an AI Task is also picked, the AI Task is used. Only the words you wrote about the appliance are sent, to your own server. Leave the field empty and nothing is sent.

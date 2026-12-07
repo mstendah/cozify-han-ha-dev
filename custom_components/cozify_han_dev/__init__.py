@@ -5,7 +5,7 @@ from .dashboard import async_setup_dashboard
 from .nilm_runtime import async_setup_nilm
 
 # Named appliances, and the entities for naming events from a dashboard
-LATER_PLATFORMS = ["binary_sensor", "select", "text", "button", "switch"]
+LATER_PLATFORMS = ["binary_sensor", "select", "text", "button", "switch", "number"]
 # Lisätään tämä rivi, jotta sensor.py ladataan heti muistiin
 from . import sensor 
 
