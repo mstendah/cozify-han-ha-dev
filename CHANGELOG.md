@@ -15,6 +15,7 @@ Each version starts with a short summary and the answer to "Do I need to do anyt
 
 - `sensor.py`: device name suffix " Dev" instead of " (dev)", so that Home Assistant strips the device name from the entity ids. `make_production.py` removes the suffix in the production build.
 - Tests: 216, run on Home Assistant 2026.2 and 2026.7.
+- `release.yml` runs its test job on Python 3.14, like the test workflow (3.13 could not install the test requirements, so no release was created).
 
 </details>
 
