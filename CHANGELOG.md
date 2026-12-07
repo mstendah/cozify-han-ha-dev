@@ -10,6 +10,8 @@ Each version starts with a short summary and the answer to "Do I need to do anyt
 
 **The Cost tab is simpler.** The history charts (cost per day, week and month) are removed; the consumption and price graphs follow the chosen period, and that is all the tab needs. This also removes the empty gap on a wide screen.
 
+**The Settings tab is clearer.** Two groups with a short description under each button: *Features* (the two switches) and *More* (change settings, report a problem, notices and repairs).
+
 **Do I need to do anything?** No.
 
 <details>
