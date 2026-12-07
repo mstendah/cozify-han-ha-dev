@@ -41,6 +41,8 @@ RENAMES: list[tuple[str, str]] = [
     ("cozify_han_dev", "cozify_han"),
     ("cozify-han-dev", "cozify-han"),
     (" (dev)", ""),
+    # Reporting a problem to Cozify's support is offered in the dev copy; Cozify turns it on when ready.
+    ("PROBLEM_REPORT = True", "PROBLEM_REPORT = False"),
 ]
 TEXT_SUFFIXES = {".py", ".json", ".yaml", ".yml", ".md", ".js", ".txt", ".ini", ".cfg"}
 COPY = ["tests", "tools", "docs", "pytest.ini", "requirements_test.txt", ".github/workflows/tests.yml"]

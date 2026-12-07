@@ -4,6 +4,27 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.22.0 – 2026-12-07
+
+**Report a problem.** When something is wrong, *Configure → Report a problem* gives you a finished mail to support@cozify.fi: you choose what it is about, write what happened, and the data needed to find the fault is already in the mail. Home Assistant sends nothing. Your own mail app sends the mail, and you see everything in it first. Serial number, network addresses, Wi-Fi name, keys and the names of rooms and other devices are never included. See [docs/PROBLEM_REPORT.md](docs/PROBLEM_REPORT.md).
+
+**A heat pump with several indoor units gets a name of its own.** When the rooms' units turn out to report the same outdoor unit, they become one appliance called "Heat pump" (with the brand, if you gave one under *Household*), not one of the rooms' names. Rename it on the dashboard if you like; the name is kept.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `report.py`: `async_build` makes the subject (`Cozify HAN HomeAssistant: <area> (<version>)`), the mail text and a block of base64, zlib-compressed JSON between `-----BEGIN COZIFY HOMEASSISTANT REPORT-----` and `-----END ...`. A `mailto:` link longer than 6000 characters gets fewer events (60, 30, 12, 0), then no block and a request to attach the file. The file is served by an authenticated view through a signed link valid 30 minutes.
+- Options flow: menu item `report`, steps `report` and `report_fits` / `report_file`. Finishing saves the options unchanged, so nothing reloads.
+- Private values are left out by key, and free text (log lines, errors) is scrubbed for addresses, serials, entity ids and ids. A test builds a report and searches all of it for the test meter's serial, MAC, host and entry id.
+- `tools/decode_report.py` decodes a saved mail (also quoted or with CRLF) or the file, and can save a test fixture. The format is shared with the Cozify HUB integration: `docs/PROBLEM_REPORT_STANDARD.md`.
+- The constant `PROBLEM_REPORT` turns the feature off; the production build sets it to false.
+- `_name_group`: when a pair of estimating devices (role climate) with different names is found, all devices of the group get one name, stored in `meter_names`; one unit's stored days follow the name. A name the group already has is kept when another unit joins.
+- Tests: 167.
+
+</details>
+
 ## 1.21.6 – 2026-12-07
 
 Indoor units of one heat pump are counted once. With a multi-split heat pump every indoor unit reports the outdoor unit's power and energy, so three rooms each showed the same consumption and the three were added together. Devices whose power or energy today moves together to the same value are now one appliance.
