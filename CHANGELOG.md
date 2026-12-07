@@ -4,6 +4,20 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.32.1 – 2026-12-07
+
+**A shorter Settings tab.** The five sliders are gone. One Price card shows the current margin, tax and monthly fees on one line and opens Change settings, where all price settings are together. The update interval is shown on the Change settings card.
+
+**Do I need to do anything?** No. Refresh the dashboard page after the update.
+
+<details>
+<summary>Technical details</summary>
+
+- `frontend/cozify-han-dev-strategy.js` (`settingsView`): removed the `numeric-input` tiles and their headings and strings; Price and Change settings cards read the number entities in a template. The number entities stay for automations.
+- `tests/js/run-templates.mjs`: no slider on the Settings view, the Price card opens the integration page and is updated by all four entities. Tests: 219 and 666 templates.
+
+</details>
+
 ## 1.32.0 – 2026-12-07
 
 **Appliance types instead of rooms.** The type of an appliance is now picked from the 20 most common household appliances (washing machine, oven, hob, refrigerator ...), or typed in if yours is not on the list. Make, model and type are shown filled in where they are already known, for example from what you wrote in an appliance description. What you type in make, model and type is what can be shared with other users for learning; your own name for the appliance never is.

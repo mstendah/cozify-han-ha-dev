@@ -53,6 +53,20 @@ for (const language of ["en", "fi", "sv"]) {
     const expected = on ? 6 : 5;
     if (out.views.length !== expected) failures.push(`${language}: ${out.views.length} views, expected ${expected}`);
     walk(out, `${language}/${on ? "all" : "minimal"}`);
+    // Settings: no number sliders; one Price card that shows the current values and opens Change settings
+    const settings = out.views.find((v) => v.path === "settings");
+    const text = JSON.stringify(settings);
+    if (!settings) failures.push(`${language}: no settings view`);
+    else {
+      if (text.includes("numeric-input")) failures.push(`${language}: the settings view has a numeric-input tile`);
+      const cards = settings.sections.flatMap((s) => s.cards);
+      const price = cards.find((c) => c.icon === "mdi:cash-multiple");
+      const body = price && price.custom_fields && String(price.custom_fields.d).match(/^\s*\[\[\[([\s\S]*)\]\]\]\s*$/);
+      const shown = body ? new Function("states", body[1])(states) : "";
+      if (!price || price.tap_action.action !== "navigate" || !price.tap_action.navigation_path.endsWith("/integration/cozify_han_dev")
+        || !/^\S+ 1[.,]00 .* · .* 1[.,]00 .* · .* 1[.,]00 \+ 1[.,]00 /.test(shown) || (price.triggers_update || []).length !== 4)
+        failures.push(`${language}: the settings view has no Price summary card (${shown})`);
+    }
   }
 }
 // Several houses: every navigate action must open a view that exists (the paths carry a per-house prefix).
