@@ -4,6 +4,25 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.21.6 – 2026-12-07
+
+Indoor units of one heat pump are counted once. With a multi-split heat pump every indoor unit reports the outdoor unit's power and energy, so three rooms each showed the same consumption and the three were added together. Devices whose power or energy today moves together to the same value are now one appliance.
+
+Also new: a heat pump only estimates its own consumption. When the compressor changes power, the house changes by the real amount on the meter, so the integration now learns how far off the estimate is and shows the real power and energy. A plug or a charger measures, and is left as it is.
+
+**Do I need to do anything?** No. It is found by itself, usually within an hour or two of use, and remembered over restarts. The appliance keeps the name of one of the rooms; rename it on the dashboard if you like (for example "Heat pump").
+
+<details>
+<summary>Technical details</summary>
+
+- `Meters._check_twins`: besides the rule for a car and its charger (both above 300 W within 15 %), two devices that both changed by at least 5 W in the same minute and landed on the same value (max(2 W, 2 %)) get a hit. `Meters.counters_read` does the same for the devices' own energy counters, read every ten minutes (both moved, same value within max(0.002 kWh, 2 %)), which also works when the devices report no power.
+- Three hits make a pair, unless they moved to different values more than a quarter as often. Pairs are stored in the new table `twins` and loaded at start.
+- Days already stored under the other rooms' names are no longer shown as rows; they are part of "Not identified" in the week and month table.
+- `Meter.scale()`: for a device on the same Home Assistant device as a climate entity, the sum of the regression slopes per phase (meter watts per reported watt) once there are 12 minute observations and the sum is between 0.4 and 2.5; otherwise 1. It is applied to the power shown, the energy added up, the device's own energy counter and what is subtracted from the meter. Learning needs minute-to-minute changes of at least 300 W, so a unit that only idles is not corrected.
+- Tests: 160.
+
+</details>
+
 ## 1.21.5 – 2026-12-07
 
 A tidy-up after a walk through every view on a phone and on a wide screen.
