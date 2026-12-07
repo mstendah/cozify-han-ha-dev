@@ -26,6 +26,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.async_add_executor_job(names.load)
     from .report import async_setup_report
     async_setup_report(hass)    # report a problem: the mail and file are prepared here, sent by the user
+    from .ai import AI_TASK, async_register_service
+    if AI_TASK:
+        await async_register_service(hass)
     await async_setup_nilm(hass, entry)
     from .houses import update_issue
     update_issue(hass)      # rooms that belong to no meter (only with several HANs)

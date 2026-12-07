@@ -4,6 +4,25 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.27.0 – 2026-12-07
+
+**Use your own language model server (optional, off by default).** Under *Configure → Integration* you can give the address of a local language model server that speaks the OpenAI format (for example llama-server or Ollama). When you describe an appliance, the model helps understand what kind it is and how long it runs. If an AI Task is also picked, the AI Task is used. Only the words you wrote about the appliance are sent, to your own server. Leave the field empty and nothing is sent.
+
+**Test it first.** The action `cozify_han_dev.test_language_model` sends one example description to the server and shows the answer and how long it took. It changes nothing.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- Options `language_model_url` and `language_model_name` (general step). Request: `POST {url}/v1/chat/completions`, one user message (instruction, blank line, text, at most 400 characters), temperature 0, 160 tokens, stop at newline, 90 s timeout, no system message (as measured in the model project).
+- `ai.parse_profile` keeps only a known kind (the model's categories mapped to the kinds of `words.json`) and a run length of 1-1440 minutes; brand, model, power and phases are not used yet. Any failure or invalid answer returns `{}` and nothing changes.
+- Left out on purpose: the explain sentence (nothing in the integration shows one yet), a back-off after repeated failures (each description makes one request), and the problem report line for this setting.
+- `AI_TASK = False` in the production build removes the fields, the call and the action.
+- Tests: 201.
+
+</details>
+
 ## 1.26.0 – 2026-12-07
 
 **Use your own AI service (optional, off by default).** Under *Configure → Integration* you can pick one of the AI Task services of Home Assistant (for example Claude or Google). When you describe an appliance in your own words, that service helps understand what kind of appliance it is, when it is used and how long it runs. It only fills in what the built-in word list did not understand. Only the words you wrote about the appliance (name, brand, model, text) are sent, nothing else; with a cloud service they leave your home. Leave the field empty and everything stays local, as before.

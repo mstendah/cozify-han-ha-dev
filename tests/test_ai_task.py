@@ -64,3 +64,63 @@ async def test_a_failing_service_changes_nothing():
     assert await ai.async_understand(hass, "ai_task.x", "A", "", "text") == {}
     hass.services.async_call = AsyncMock(return_value=None)
     assert await ai.async_understand(hass, "ai_task.x", "A", "", "text") == {}
+
+
+def test_the_model_profile_is_checked():
+    good = '{"category": "microwave", "brand": "Bosch", "model": "FFL023MS2", "power_w": 1200, "phases": 1, "typical_minutes": 5}'
+    assert ai.parse_profile(good) == {"kind": "microwave", "minutes": [5.0, 5.0]}
+    assert ai.parse_profile('{"category":"sauna","typical_minutes":null}') == {"kind": "sauna_heater"}
+    assert ai.parse_profile('{"category":"toaster"}') == {}            # no kind of ours for it
+    assert ai.parse_profile('{"category":"dishwasher","typical_minutes":99999}') == {"kind": "dishwasher_heat"}
+    assert ai.parse_profile('not json') == {} and ai.parse_profile("") == {} and ai.parse_profile("[1]") == {}
+    assert ai.parse_profile(good + "\nextra line") == ai.parse_profile(good)
+
+
+@pytest.mark.asyncio
+async def test_the_own_model_gets_one_user_message(monkeypatch):
+    seen = {}
+
+    async def fake(hass, url, name, content):
+        seen.update(url=url, name=name, content=content)
+        return '{"category":"kettle","brand":null,"model":null,"power_w":2000,"phases":1,"typical_minutes":3}'
+    monkeypatch.setattr(ai, "_post", fake)
+    got = await ai.async_understand(MagicMock(), None, "Teekeitin", "", "kuumentaa vettä", "http://x:8080", "eurollm")
+    assert got == {"kind": "kettle", "minutes": [3.0, 3.0]}
+    assert seen["content"].startswith(ai.LM_INSTRUCTION + "\n\n") and "Teekeitin" in seen["content"]
+    assert seen["url"] == "http://x:8080" and seen["name"] == "eurollm"
+
+
+@pytest.mark.asyncio
+async def test_the_ai_task_wins_over_the_own_model_and_a_failing_server_changes_nothing(monkeypatch):
+    async def boom(*a):
+        raise OSError("unreachable")
+    monkeypatch.setattr(ai, "_post", boom)
+    assert await ai.async_understand(MagicMock(), None, "A", "", "text", "http://x:8080") == {}
+    hass = MagicMock()
+    hass.services.async_call = AsyncMock(return_value={"data": {"kind": "oven"}})
+    assert await ai.async_understand(hass, "ai_task.x", "A", "", "text", "http://x:8080") == {"kind": "oven"}
+    assert await ai.async_understand(MagicMock(), None, "A", "", "text", None) == {}      # off
+
+
+@pytest.mark.asyncio
+async def test_a_slow_or_empty_answer_is_no_answer(monkeypatch):
+    async def empty(*a):
+        return ""
+    monkeypatch.setattr(ai, "_post", empty)
+    got, raw, secs = await ai.async_language_model(MagicMock(), "http://x", "", "text")
+    assert got == {} and raw == "" and secs >= 0
+
+
+@pytest.mark.asyncio
+async def test_the_request_to_the_server_has_the_agreed_shape(hass, aioclient_mock):
+    aioclient_mock.post("http://lm.test:8080/v1/chat/completions", json={
+        "choices": [{"message": {"content": '{"category":"fridge","typical_minutes":null}'}}]})
+    got, raw, _ = await ai.async_language_model(hass, "http://lm.test:8080/", "m", "Kylskåp")
+    assert got == {"kind": "fridge"}
+    body = aioclient_mock.mock_calls[0][2]
+    assert body["temperature"] == 0 and body["max_tokens"] == 160 and body["stream"] is False
+    assert [m["role"] for m in body["messages"]] == ["user"]         # no system message
+    assert body["messages"][0]["content"].endswith("\n\nKylskåp") and body["model"] == "m"
+    aioclient_mock.clear_requests()
+    aioclient_mock.post("http://lm.test:8080/v1/chat/completions", status=500)
+    assert (await ai.async_language_model(hass, "http://lm.test:8080", "", "x"))[0] == {}

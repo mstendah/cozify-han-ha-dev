@@ -102,3 +102,26 @@ export_cycles:
           min: 1
           max: 2000
           mode: box
+test_language_model:
+  name: Test the language model
+  description: Sends one appliance description to a language model server (OpenAI format) and shows the answer and the time taken. Changes nothing.
+  fields:
+    url:
+      name: Server address
+      description: For example http://192.168.1.20:8080
+      required: true
+      example: http://192.168.1.20:8080
+      selector:
+        text:
+    name:
+      name: Model name
+      description: Only needed by some servers (Ollama).
+      required: false
+      selector:
+        text:
+    text:
+      name: Description
+      description: The text to send.
+      required: false
+      selector:
+        text:

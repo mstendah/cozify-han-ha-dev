@@ -281,9 +281,11 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                 saved = [d for d in saved if (d.get("name") or "").strip().lower() != name.lower()]
                 if text or model:           # nothing but the name removes the appliance
                     item = {"name": name, "model": model, "text": text}
-                    from .ai import AI_ENTITY, AI_TASK, async_understand
+                    from .ai import AI_ENTITY, AI_TASK, LM_NAME, LM_URL, async_understand
+                    o = self.config_entry.options
                     got = await async_understand(
-                        self.hass, self.config_entry.options.get(AI_ENTITY) if AI_TASK else None, name, model, text)
+                        self.hass, o.get(AI_ENTITY) if AI_TASK else None, name, model, text,
+                        o.get(LM_URL) if AI_TASK else None, o.get(LM_NAME))
                     if got:
                         item["ai"] = got    # what the user's own AI Task made of the words (checked)
                     saved.append(item)
@@ -450,7 +452,8 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
         """Update interval, live stream and appliance learning."""
         if user_input is not None:
             from .ai import AI_TASK
-            return self._save({**({"ai_task_entity": ""} if AI_TASK else {}), **user_input})   # emptied = off
+            off = {"ai_task_entity": "", "language_model_url": "", "language_model_name": ""}
+            return self._save({**(off if AI_TASK else {}), **user_input})   # emptied = off
 
         opts = self.config_entry.options
         current_interval = opts.get("update_interval", DEFAULT_INTERVAL)
@@ -490,6 +493,11 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                 **({vol.Optional(
                     "ai_task_entity",
                     description={"suggested_value": opts.get("ai_task_entity") or None}
-                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task"))} if AI_TASK else {}),
+                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task")),
+                    vol.Optional("language_model_url",
+                                 description={"suggested_value": opts.get("language_model_url") or None}): self._text(),
+                    vol.Optional("language_model_name",
+                                 description={"suggested_value": opts.get("language_model_name") or None}): self._text(),
+                } if AI_TASK else {}),
             })
         )
