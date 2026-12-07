@@ -4,6 +4,24 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.22.1 – 2026-12-07
+
+Two corrections to *Report a problem* after the first test on a real home.
+
+- Names of rooms and of other devices are no longer in the report. A device that only changed at the same time as the consumption (a hint) was sent with its name; it is now "device 1", "device 2". Your own appliances are still named, unless you turn that off.
+- The function is part of the production version too. It is a support function, not a test function.
+
+**Do I need to do anything?** No.
+
+<details>
+<summary>Technical details</summary>
+
+- `report._learning`: names that are not in `appliances()` (hints, measured devices that are not shown, labels with `label_src` `context`) go through `device()`, whatever the names switch says.
+- `tools/make_production.py` no longer sets `PROBLEM_REPORT` to false.
+- Tests: 168.
+
+</details>
+
 ## 1.22.0 – 2026-12-07
 
 **Report a problem.** When something is wrong, *Configure → Report a problem* gives you a finished mail to support@cozify.fi: you choose what it is about, write what happened, and the data needed to find the fault is already in the mail. Home Assistant sends nothing. Your own mail app sends the mail, and you see everything in it first. Serial number, network addresses, Wi-Fi name, keys and the names of rooms and other devices are never included. See [docs/PROBLEM_REPORT.md](docs/PROBLEM_REPORT.md).
