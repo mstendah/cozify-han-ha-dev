@@ -132,3 +132,23 @@ def test_a_restart_mid_hour_and_a_gap_do_not_hide_a_real_peak_and_a_repeated_hou
         b.update(t + 1800 + i, "2026-10", 3, i / 60.0, [1, 1, 1], 25, 2000.0)
     b.update(t + 3600, "2026-10", 3, 0.0, [1, 1, 1], 25, 2000.0)
     assert 1900 <= b.peak_w <= 2100                                 # 2 kW, not 60 kW
+
+
+async def test_the_alarm_limits_and_the_dashboard_hint_are_in_configure_and_reload_nothing(hass, mock_han, tmp_path):
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"alarms_{entry.entry_id}"]
+    before = dict(entry.options)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "alarms"})
+    assert result["step_id"] == "alarms"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"warn_pct": 85, "effect_limit": 7.5})
+    assert result["type"] == "create_entry"
+    assert rt.alarms.warn_pct == 85 and rt.alarms.effect_limit_w == 7500.0
+    assert dict(entry.options) == before                      # alarm limits are not integration options: no reload
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "dashboard"})
+    assert result["step_id"] == "dashboard"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["type"] == "create_entry" and dict(entry.options) == before

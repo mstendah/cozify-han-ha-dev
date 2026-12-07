@@ -4,6 +4,20 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.36.0 – 2026-12-07
+
+**Everything is in Configure, even without the dashboard.** *Configure* now has **Alarms** (the warning level and the effect tariff limit) and **Dashboard** (where to add the ready-made dashboard, with a link to Settings > Dashboards).
+
+**Do I need to do anything?** No. The dashboard still shows the same settings in a nicer form.
+
+<details>
+<summary>Technical details</summary>
+
+- New options-flow steps `alarms` (writes the alarms' own storage through the runtime, so nothing reloads and the options stay unchanged) and `dashboard` (information only). Texts in en, sv and fi.
+- A dashboard cannot be created from an integration through a public interface, so the step points to the dashboard dialog instead of creating it.
+
+</details>
+
 ## 1.35.0 – 2026-12-07
 
 **You choose the language of the entity names, as in the official 1.1.1 release candidate.**

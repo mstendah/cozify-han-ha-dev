@@ -65,7 +65,9 @@
           "household": "Hushållet: uppvärmning och de stora apparater du har",
           "guide": "Kom igång-guide: börja här",
           "describe": "Berätta om en apparat: vad, hur, när, märke",
-          "report": "Rapportera ett fel: ett färdigt mejl till supporten"
+          "report": "Rapportera ett fel: ett färdigt mejl till supporten",
+          "alarms": "Larm: huvudsäkring och effekttariff",
+          "dashboard": "Instrumentpanel: lägg till den färdiga panelen"
         },
         "description": "Cozify stöder den här integrationen i mån av möjlighet. Den är ett bidrag till ekosystemet från Cozify och är öppen för gemenskapen att utveckla vidare."
       },
@@ -226,12 +228,27 @@
       "report_fits": {
         "title": "Skicka rapporten",
         "description": "**1.** [Öppna mejlet till {address}]({mailto})\n\nDet är ifyllt, och allt i det är vanlig text som du kan läsa: dina egna ord, sedan vad integrationen vet om mätaren, apparaterna och de senaste händelserna. Läs det, ändra vad du vill och skicka.\n\n**2.** Det finns mer än som ryms i ett mejl. Om du kan, [ladda också ner rapportfilen]({file}) och bifoga den. Den är också vanlig text. Länken gäller i 30 minuter.\n\nÖppnades ingen mejlapp? Skriv till **{address}** med ämnet **{subject}** och bifoga filen.\n\nTryck Skicka när du är klar."
+      },
+      "alarms": {
+        "title": "Larmgränser",
+        "description": "Varnar när en fas bär mer än denna andel av huvudsäkringen i 10 sekunder. Effekttariffslarmet varnar när timmen är på väg över gränsen; med 0 används månadens högsta timme.",
+        "data": {
+          "warn_pct": "Varna vid denna andel av huvudsäkringen (%)",
+          "effect_limit": "Gräns för effekttariffslarm (kW, 0 = månadens högsta timme)"
+        }
+      },
+      "dashboard": {
+        "title": "Lägg till instrumentpanelen",
+        "description": "Öppna [Inställningar > Instrumentpaneler](/config/lovelace/dashboards), tryck på **Lägg till instrumentpanel** och välj **Cozify HAN (dev)** under Community-paneler. Den visar allt med några klick, med trevligare inställningar. Inget ändras om du stänger detta."
       }
     },
     "error": {
       "invalid_number": "Skriv ett tal, till exempel 2,5 eller 2.5",
       "invalid_date": "Skriv datumet som dag.månad, till exempel 1.11",
       "low_not_below_high": "Måste vara högre än det låga priset"
+    },
+    "abort": {
+      "alarms_not_ready": "Larmen är inte klara än. Försök igen om en minut."
     }
   },
   "entity": {
