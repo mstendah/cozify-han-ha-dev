@@ -9,6 +9,8 @@
 """
 from __future__ import annotations
 
+import re
+
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.core import callback
@@ -49,7 +51,9 @@ class PriceRuntime:
 
     @property
     def currency(self) -> str:
-        return self._han.get("currency") or "EUR"
+        cur = self._han.get("currency")
+        # it ends up in dashboard HTML and templates: only a plain code (EUR, SEK, NOK, DKK ...)
+        return cur if isinstance(cur, str) and re.fullmatch(r"[A-Z]{3}", cur) else "EUR"
 
     @property
     def minor_unit(self) -> str:
@@ -75,7 +79,7 @@ class PriceRuntime:
     def slots(self) -> list[list]:
         """All known price slots as total prices; recalculated only when the HAN's list changes."""
         raw = self._han.get("prices") or []
-        src = (len(raw), tuple(raw[0]) if raw else None, tuple(raw[-1]) if raw else None, self.spot)
+        src = (tuple(tuple(item) if isinstance(item, (list, tuple)) else item for item in raw), self.spot)
         if src != self._slots_src:
             self._slots = self.pricing.total_slots(raw, dt_util.get_default_time_zone(), self.spot)
             self._slots_src = src
@@ -217,6 +221,7 @@ class CostSensor(_PriceEntity, RestoreEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_state_class = SensorStateClass.TOTAL
+    _unrecorded_attributes = frozenset({"energy_kwh", "energy_cost", "meter_kwh"})   # change with every reading
     _attr_suggested_display_precision = 2
 
     def __init__(self, coordinator, entry, price, info, meter: CostMeter, key: str, name: str) -> None:
@@ -361,7 +366,11 @@ class RollingSensor(_PriceEntity, RestoreEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         roll = self._price.rolling
-        attrs = {"partial": roll.window(dt_util.now(), self._hours)[2]}
+        now = dt_util.now()
+        partial = roll.window(now, self._hours)[2]
+        if self._cost and not roll.cost_known(now, self._hours):
+            partial = True          # hours filled from history without a recorded price
+        attrs = {"partial": partial}
         if self._keeps:
             attrs.update({"hours": roll.dump(), "meter_kwh": roll.last_kwh, "began": roll.began})
         return attrs

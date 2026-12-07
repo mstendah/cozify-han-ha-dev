@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.cozify_han_dev.pricing import (
-    CostMeter, Pricing, cheap_now, cheapest_period, parse_day_month, price_at, slot_minutes)
+    CostMeter, Pricing, RollingMeter, cheap_now, cheapest_period, parse_day_month, price_at, slot_minutes)
 
 TZ = ZoneInfo("Europe/Helsinki")
 
@@ -123,6 +123,22 @@ def test_cost_meter_prices_each_kwh_when_it_is_used():
     assert round(m.cost, 4) == 0.1
 
 
+def test_energy_is_counted_when_the_price_is_missing():
+    """A HAN without /prices, or a slot without a price, must not lose consumption."""
+    m = CostMeter("day")
+    m.update(at(2026, 12, 7, 10), 100.0, None)
+    m.update(at(2026, 12, 7, 11), 101.0, None)         # 1 kWh, no price
+    m.update(at(2026, 12, 7, 12), 102.0, 10.0)         # 1 kWh at 10 c
+    assert (m.energy, round(m.cost, 4)) == (2.0, 0.1)
+    r = RollingMeter()
+    r.update(at(2026, 12, 7, 10), 100.0, None)
+    r.update(at(2026, 12, 7, 10, 30), 101.0, None)
+    r.update(at(2026, 12, 7, 10, 45), 102.0, 10.0)
+    kwh, cost, _partial = r.window(at(2026, 12, 7, 11), 24)
+    assert round(kwh, 4) == 2.0                         # the energy is all there
+    assert not r.cost_known(at(2026, 12, 7, 11), 24)    # the cost of that hour is not: shown as partial
+
+
 def test_cost_meter_month_and_restore():
     m = CostMeter("month")
     m.restore("2026-12", 12.5, 80.0, 1000.0)
@@ -139,3 +155,22 @@ def test_monthly_fees_are_spread_over_the_month():
     p = Pricing.from_options({"fee_energy_month": 4.0, "fee_transfer_month": 11.5})
     assert p.fees_so_far(at(2026, 12, 1, 8)) == 0.5
     assert p.fees_so_far(at(2026, 12, 31, 8)) == 15.5
+
+
+def test_amounts_that_are_not_numbers_are_refused():
+    from custom_components.cozify_han_dev.config_flow import parse_decimal
+
+    assert parse_decimal("0,45") == 0.45 and parse_decimal(2) == 2.0
+    for bad in ("nan", "inf", "-inf", "1e999", float("nan"), "abc"):
+        assert parse_decimal(bad) is None, bad
+
+
+def test_price_is_not_held_across_a_missing_slot():
+    slots = _slots(at(2026, 12, 7, 0), [5, 6, 7, 8])
+    del slots[2]                                            # 02:00 has no price
+    assert slot_minutes(slots) == 60
+    assert price_at(slots, at(2026, 12, 7, 1, 30).timestamp() * 1000) == 6
+    assert price_at(slots, at(2026, 12, 7, 2, 30).timestamp() * 1000) is None
+    assert price_at(slots, at(2026, 12, 7, 3, 30).timestamp() * 1000) == 8
+    sparse = _slots(at(2026, 12, 7, 0), [5, 6, 7, 8, 9])[::2]      # only 00, 02 and 04 have a price
+    assert slot_minutes(sparse) == 60 and price_at(sparse, at(2026, 12, 7, 1, 30).timestamp() * 1000) is None

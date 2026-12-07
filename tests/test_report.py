@@ -79,9 +79,14 @@ async def test_the_report_has_what_is_needed_and_nothing_private(hass, hass_clie
 @on
 async def test_names_can_be_left_out(hass, mock_han, tmp_path):
     entry, rt = await _learning_home(hass, mock_han, tmp_path)
+    # recognised cycles carry signature ids made from the name
+    with rt.store._lock:
+        rt.store.db.execute("UPDATE cycles SET sig_id = CASE WHEN id % 2 THEN 'p_diskmaskin' ELSE 'desc:diskmaskin' END")
+        rt.store.db.commit()
     made = await report.async_build(hass, entry, "appliances", "day", "x", False)
     whole = json.dumps(made["report"], ensure_ascii=False)
-    assert "Diskmaskin" not in whole and "appliance 1" in whole
+    assert "diskmaskin" not in whole.lower() and "appliance 1" in whole
+    assert "signature 1" in whole and "signature 2" in whole
 
 
 @on
@@ -155,17 +160,17 @@ def test_texts_have_no_apostrophes_and_every_language_has_the_steps():
 
 @on
 async def test_rooms_and_other_devices_are_never_named(hass, mock_han, tmp_path):
-    """1.22.1: a hint is a device in a room ("Kontor, Mikael"); it is not the appliance the report is about."""
+    """1.22.1: a hint is a device in a room ("Kontor, Kalle"); it is not the appliance the report is about."""
     import time
     entry, rt = await _learning_home(hass, mock_han, tmp_path)
-    rt._names["sensor.kontoret_inside_temperature"] = "Kontor, Mikael"
+    rt._names["sensor.kontoret_inside_temperature"] = "Kontor, Kalle"
     cyc = Cycle(time.time() - 900, time.time() - 800, [0.0, 2100.0, 0.0], [0.0] * 3, 1.0)
     rt.store.add_assoc("1:42", {"sensor.kontoret_inside_temperature"})
     cid = rt.store.add_cycle(cyc)
-    rt.store.set_suggestion(cid, "Kontor, Mikael")
+    rt.store.set_suggestion(cid, "Kontor, Kalle")
     made = await report.async_build(hass, entry, "appliances", "day", "x", True)
     whole = json.dumps(made["report"], ensure_ascii=False)
-    assert "Mikael" not in whole and "Kontor" not in whole
+    assert "Kalle" not in whole and "Kontor" not in whole
     learning = made["report"]["data"]["learning"]
     assert any(h["name"].startswith("device ") for h in learning["hints"])
     assert "Diskmaskin" in whole                                  # the user's appliances are still named

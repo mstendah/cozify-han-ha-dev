@@ -4,6 +4,24 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.29.0 – 2026-12-07
+
+**The fixes from Cozify's code review are in.** Remo Kallio reviewed the integration for release at Cozify and made changes in Cozify's repository (release candidate 1.1.0-rc2). They are all here now, so that this copy and Cozify's stay the same: the live stream no longer reconnects every 5 seconds and the pushed value wins; energy is counted even when the HAN has no price; appliance learning cannot take the meter down and runs for one HAN at a time, with one database per HAN; names and errors are escaped in the dashboard's HTML; prices fill from recorded energy where no price was recorded; the code, view paths and period keys are in English (`today`, `24h`, `7d`, `month`, `year`; views `cost`, `appliances`, `technology`); private details are gone from tests and data; Marketplace instead of HACS in the texts; and Cozify's wording of the support note.
+
+**Do I need to do anything?** No. The period picker of the Cost tab now uses English keys internally; its buttons look the same. The dashboard views have English paths (`/cost`, `/appliances`, `/settings`), so a bookmark to an old Swedish path needs updating.
+
+<details>
+<summary>Technical details</summary>
+
+- Source: `cozify/han-home-assistant`, branch `feature/next-release` (PR #13), commits from 63f9eee to 0e0d6dd, applied to this copy with the names changed back (`cozify_han` to `cozify_han_dev`). Three-way merges for the strategy and the translation files; the Settings tab, the hidden Appliances tab, the serial number in the report and the AI Task options were kept.
+- `frontend/kostnad_standard.js` is now `frontend/cost_view.js` (Remo's English version); it no longer follows the Swedish Cost standard of the other dashboards.
+- `learning` in `dashboard.meters()` means the runtime is running; `learning_elsewhere` says another HAN learns. The Appliances tab is shown when either is true.
+- `tools/make_production.py` leaves `docs/MODEL_HANDOVER.md` out of the production build, as Remo did by hand.
+- Not taken over here: Remo's edits of `README.md`, `CHANGELOG.md`, `hacs.json`, the screenshots, the integration icon and the release-watch workflow (these belong to the production repository; the dev README only got the new support wording and "Marketplace").
+- Tests: 214, plus the template run `node tests/js/run-templates.mjs` (654 templates).
+
+</details>
+
 ## 1.28.0 – 2026-12-07
 
 **Change the common settings straight from the dashboard.** The Settings tab now has the update interval and the live stream switch (*Connection*) and the price extras (*Price*: margin, electricity tax, and the monthly fees of the energy and the transfer) as sliders and switches. They change the same settings as *Configure*, so the two always agree. House and rooms and the household stay in *Configure* for now.

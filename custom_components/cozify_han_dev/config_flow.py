@@ -5,6 +5,8 @@ import asyncio
 import logging
 from typing import Any
 
+import math
+
 import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
@@ -13,12 +15,12 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .pricing import DEFAULTS as PRICE_DEFAULTS, TRANSFER_TYPES, parse_day_month
+from .pricing import DEFAULTS as PRICE_DEFAULTS, parse_day_month
 from .const import DEFAULT_PREFER_SSE, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-# Oletusarvo
+# Default
 DEFAULT_INTERVAL = 5
 
 
@@ -29,11 +31,13 @@ DECIMAL_KEYS = ("price_margin", "fee_energy_month", "transfer_price", "transfer_
 def parse_decimal(value):
     """Read a number typed with either a decimal comma or a decimal point."""
     if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return float(value)
-    try:
-        return float(str(value).strip().replace(" ", "").replace(",", "."))
-    except ValueError:
-        return None
+        number = float(value)
+    else:
+        try:
+            number = float(str(value).strip().replace(" ", "").replace(",", "."))
+        except ValueError:
+            return None
+    return number if math.isfinite(number) else None     # "nan", "inf" and "1e999" are not amounts
 
 
 def format_decimal(value) -> str:
@@ -95,7 +99,7 @@ def _models_from(have: list[str], user_input: dict) -> dict:
 
 
 class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Cozify HAN asennusvalikko."""
+    """Adding a Cozify HAN."""
     VERSION = 1
 
     def __init__(self) -> None:
@@ -105,11 +109,11 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
-        """Palauttaa asetusten hallinnan."""
+        """The options flow."""
         return CozifyOptionsFlowHandler(config_entry)
 
     async def async_step_user(self, user_input=None):
-        """Pyydetään käyttäjältä IP-osoite."""
+        """Ask the user for the IP address."""
         errors: dict[str, str] = {}
         if user_input is not None:
             host = user_input[CONF_HOST].strip()
@@ -205,10 +209,10 @@ class CozifyHanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
-    """Käsittelee integraation asetusten muuttamista."""
+    """Changing the integration's options."""
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        """Alustetaan asetusten hallinta."""
+        """Start the options flow."""
         super().__init__()
         self._price: dict = {}
 

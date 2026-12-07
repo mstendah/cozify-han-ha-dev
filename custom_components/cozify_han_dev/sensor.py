@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from datetime import timedelta
 from time import monotonic
 from homeassistant.helpers.entity import EntityCategory
@@ -23,7 +24,6 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
 )
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-import async_timeout
 
 from .const import DEFAULT_PREFER_SSE, DOMAIN
 from .names import local as local_name
@@ -90,7 +90,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     device_info_init = {}
     for attempt in range(3):   # the HAN can be busy right after a restart
         try:
-            async with async_timeout.timeout(5):
+            async with asyncio.timeout(5):
                 response = await session.get(f"http://{host}/han", ssl=False)
                 if response.status == 200:
                     device_info_init = await response.json()
@@ -158,8 +158,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
         have_cache = bool(slow_cache["data"])
         try:
             r_conf = await session.get(f"http://{host}/configuration", ssl=False)
+            r_conf.raise_for_status()           # an error page must not replace the last good values
             config = await r_conf.json()
             r_han = await session.get(f"http://{host}/han", ssl=False)
+            r_han.raise_for_status()
             status = await r_han.json()
         except Exception as err:
             if have_cache and not force_ok_required:
@@ -178,8 +180,15 @@ async def async_setup_entry(hass, entry, async_add_entities):
         slow_cache["fetched"] = monotonic()
         return slow_cache["data"]
 
-    async def async_extras(_current: dict | None = None) -> dict:
-        """Everything except the meter readings (used by polling and by the live stream)."""
+    async def async_extras(_current: dict | None = None, pushed: dict | None = None) -> dict:
+        """Everything except the meter readings (used by polling and by the live stream).
+
+        Status or configuration the HAN just pushed replaces the cached copy, so the next message
+        does not bring the old values back before the cache is read again from the HAN.
+        """
+        if pushed and slow_cache["data"]:
+            slow_cache["data"] = {**slow_cache["data"],
+                                  **{k: v for k, v in pushed.items() if k in ("status", "config")}}
         out = {}
         try:
             out.update(await async_fetch_slow())
@@ -196,13 +205,13 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async def async_update_data():
         combined_data = {}
         try:
-            async with async_timeout.timeout(10):
-                # Mittaukset
+            async with asyncio.timeout(10):
+                # the meter readings
                 r_meter = await session.get(f"http://{host}/meter", ssl=False)
                 combined_data["realtime"] = await r_meter.json()
-                # Konfiguraatio, status ja mittarin identity (välimuistista)
+                # configuration, status and the meter identity (cached)
                 combined_data.update(await async_fetch_slow())
-                # Sähkön hinta (spot-hinta kun spot-hinnoittelu on käytössä)
+                # the electricity price (the spot price when spot pricing is on)
                 combined_data["prices"] = await async_fetch_prices()
                 if missed["count"]:
                     _LOGGER.debug("The meter answers again after %s missed readings", missed["count"])
@@ -278,7 +287,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         # --- PRICE ---
         CozifyPriceSensor(coordinator, entry, device_info_init),
 
-        # --- KONFIGURAATION AND DIAGNOSTICS ---
+        # --- CONFIGURATION AND DIAGNOSTICS ---
         CozifyHANConfigSensor(coordinator, entry, "v", "Firmware Version", None, "mdi:git", EntityCategory.DIAGNOSTIC, device_info_init),
         CozifyHANConfigSensor(coordinator, entry, "price", "Fixed Electricity Price", "c/kWh", "mdi:cash", EntityCategory.DIAGNOSTIC, device_info_init),
         CozifyHANConfigSensor(coordinator, entry, "timezone", "Timezone", None, "mdi:clock-outline", EntityCategory.DIAGNOSTIC, device_info_init),
@@ -295,7 +304,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         CozifyHANConfigSensor(coordinator, entry, "wifiIp", "WiFi IP Address", None, "mdi:wifi", EntityCategory.DIAGNOSTIC, device_info_init),
         CozifyHANConfigSensor(coordinator, entry, "ethIp", "Ethernet IP Address", None, "mdi:lan", EntityCategory.DIAGNOSTIC, device_info_init),
 
-        # --- LASKENNALLISET MAKSIMIT ---
+        # --- CALCULATED MAXIMUMS ---
         CozifyMaxCurrentSensor(coordinator, entry, "Current Max L1", 0, device_info_init),
         CozifyMaxCurrentSensor(coordinator, entry, "Current Max L2", 1, device_info_init),
         CozifyMaxCurrentSensor(coordinator, entry, "Current Max L3", 2, device_info_init),
@@ -303,7 +312,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         CozifyPeakImportPowerSensor(coordinator, entry, device_info_init),
         CozifyPeakExportPowerSensor(coordinator, entry, device_info_init),
 
-        # --- JÄRJESTELMÄTIEDOT ---
+        # --- SYSTEM INFORMATION ---
         CozifyTimestampSensor(coordinator, entry, device_info_init),
         CozifyDiagnosticSensor(coordinator, entry, "MAC Address", device_info_init.get("mac"), device_info_init, "mac"),
         CozifyDiagnosticSensor(coordinator, entry, "Serial Number", device_info_init.get("serial"), device_info_init, "serial"),
@@ -391,10 +400,10 @@ class CozifyBaseEntity(CoordinatorEntity):
         device_type = meter_id.get("deviceType")
         fuse = (conf.get("m") or {}).get("f")
 
-        # model: pelkkä HAN Reader
+        # model: just HAN Reader
         model = "HAN Reader"
 
-        # hw_version: valmistaja, tyyppi ja sulake
+        # hw_version: manufacturer, type and fuse
         hw_parts = []
         if manufacturer_id:
             hw_parts.append(manufacturer_id)
@@ -410,7 +419,7 @@ class CozifyBaseEntity(CoordinatorEntity):
             "manufacturer": "Cozify",
             "model": model,
             "sw_version": version,
-            "serial_number": serial,  # Tämä tuo sarjanumeron näkyviin listaukseen
+            "serial_number": serial,  # shows the serial number in the device list
             "configuration_url": f"http://{self._entry.data[CONF_HOST]}/ui",
         }
 
@@ -496,8 +505,8 @@ class CozifyPriceSensor(CozifyBaseEntity, SensorEntity):
     @property
     def native_unit_of_measurement(self):
         currency = self._prices.get("currency")
-        if not currency:
-            return DEFAULT_PRICE_UNIT
+        if not isinstance(currency, str) or not re.fullmatch(r"[A-Z]{3}", currency):
+            return DEFAULT_PRICE_UNIT       # only a plain code: the unit is shown in dashboard HTML
         return f"{MINOR_UNITS.get(currency, f'{currency}/100')}/kWh"
 
     @property
@@ -873,6 +882,8 @@ class CozifyDataSourceSensor(CozifyBaseEntity, SensorEntity):
     """Where the readings come from right now: the live stream (sse) or polling."""
 
     _attr_should_poll = False
+    # these change with every stream message; keep them out of the recorder
+    _unrecorded_attributes = frozenset({"stream_messages", "last_stream_message", "reconnects"})
 
     def __init__(self, coordinator, entry, stream, device_info_data):
         super().__init__(coordinator, entry, device_info_data)

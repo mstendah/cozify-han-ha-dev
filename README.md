@@ -1,6 +1,6 @@
 # Cozify HAN (dev)
 
-> **Support.** This integration is not covered by the professional support of Cozify. It is a contribution to the ecosystem by Cozify, supported on a best-effort basis and open to the community for further development. Problems can be reported from the integration itself (*Configure → Report a problem*) or as an issue on GitHub; pull requests are welcome.
+> **Support.** Cozify supports this integration on a best-effort basis. It is a contribution to the ecosystem by Cozify and open to the community for further development. Problems can be reported from the integration itself (*Configure → Report a problem*) or as an issue on GitHub; pull requests are welcome.
 
 **Languages.** English is the default. With Home Assistant set to Swedish or Finnish, the setup and option pages, the repair notices, the entity names and the dashboard are in that language (the dashboard follows the language of the user who looks at it). Entity ids are the same in every language.
 
@@ -41,7 +41,7 @@ Custom integration for Home Assistant to fetch real-time energy data from the Co
 strategy:
   type: custom:cozify-han-dev
   advanced: false   # true adds the Technology and Diagnostics tabs
-  luxury: true      # glowing cards when button-card (HACS) is installed
+  luxury: true      # glowing cards when button-card (Marketplace) is installed
   language: sv      # sv, fi or en; leave out to follow Home Assistant
 ```
 
@@ -72,14 +72,14 @@ The prices are read from the HAN at most once per minute.
 
 ## Installation
 
-This dev copy is not in the HACS default list. It can be installed next to the official integration without conflicts.
+This dev copy is not in the Marketplace default list. It can be installed next to the official integration without conflicts.
 
-### Install with HACS (custom repository)
+### Install with Marketplace (custom repository)
 
-1. Open HACS from the Home Assistant sidebar.
+1. Open Marketplace from the Home Assistant sidebar.
 2. Open the menu (three dots, top right) and choose **Custom repositories**.
 3. Enter the repository `https://github.com/mstendah/cozify-han-ha-dev`, select **Integration** as the type and click **Add**.
-4. Search for "Cozify HAN (dev)" in HACS and click **Download**.
+4. Search for "Cozify HAN (dev)" in Marketplace and click **Download**.
 5. Restart Home Assistant so that the new files are loaded.
 
 ### Manual installation

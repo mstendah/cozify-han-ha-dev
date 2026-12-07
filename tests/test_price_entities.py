@@ -248,10 +248,10 @@ async def test_cost_period_and_the_five_periods_exist_without_appliance_learning
     entry = await _setup(hass, {})
     reg = er.async_get(hass)
     sel = reg.async_get_entity_id("select", DOMAIN, f"{entry.entry_id}_cost_period")
-    assert hass.states.get(sel).state == "Idag"
-    assert hass.states.get(sel).attributes["options"] == ["Idag", "24 h", "7 d", "Månad", "År"]   # the same in every language
-    await hass.services.async_call("select", "select_option", {"entity_id": sel, "option": "7 d"}, blocking=True)
-    assert hass.states.get(sel).state == "7 d"
+    assert hass.states.get(sel).state == "today"
+    assert hass.states.get(sel).attributes["options"] == ["today", "24h", "7d", "month", "year"]   # the same in every language
+    await hass.services.async_call("select", "select_option", {"entity_id": sel, "option": "7d"}, blocking=True)
+    assert hass.states.get(sel).state == "7d"
     for key in ("cost_today", "cost_24h", "cost_7d", "cost_month", "cost_year",
                 "kwh_today", "kwh_24h", "kwh_7d", "kwh_month", "kwh_year"):
         assert reg.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{key}"), key
@@ -278,6 +278,22 @@ def test_the_last_days_are_filled_from_recorded_history():
     week_kwh, week_cost, week_partial = roll.window(now, 168)
     assert 330.0 <= week_kwh <= 338.0 and abs(week_cost - ((week_kwh - 1.0) * 0.05 + 0.10)) < 0.2 and week_partial is False
     assert roll.seed(rows) == 0                                  # asking again adds nothing
+
+
+def test_recorded_energy_is_filled_in_even_without_recorded_prices():
+    """An upgrade from 1.0.14 has a week of kWh but no history for the total-price sensor yet."""
+    from datetime import datetime, timedelta, timezone
+    from custom_components.cozify_han_dev.pricing import RollingMeter
+    roll = RollingMeter()
+    now = datetime(2026, 12, 7, 7, 30, tzinfo=timezone.utc)
+    hour0 = (now - timedelta(hours=23)).replace(minute=0)     # whole hours inside the last 24
+    assert roll.seed([((hour0 + timedelta(hours=h)).timestamp(), 2.0, None) for h in range(0, 20)]) == 20
+    kwh, cost, _ = roll.window(now, 24)
+    assert kwh == 40.0 and cost == 0.0
+    assert roll.cost_known(now, 24) is False                    # the cost is not complete: shown as partial
+    again = RollingMeter()
+    again.restore(roll.dump(), roll.last_kwh, roll.began)      # kept across a restart
+    assert again.cost_known(now, 24) is False and again.window(now, 24)[0] == 40.0
 
 
 def test_the_year_is_at_least_this_month():

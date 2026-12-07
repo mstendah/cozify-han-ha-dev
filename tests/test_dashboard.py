@@ -252,3 +252,17 @@ async def test_one_tap_names_the_event(hass, mock_han, tmp_path):
     assert "Vattenkokare" in rt.appliances() and rt.appliances()["Vattenkokare"] == "kitchen"
     with pytest.raises(HomeAssistantError):
         await _press(hass, "button.cozify_han_dev_suggested_name_3")
+
+def test_names_and_errors_are_escaped_in_button_card_html():
+    """Appliance and device names come from users and other integrations; button-card renders HTML."""
+    import re
+    from pathlib import Path
+
+    js = (Path(__file__).parent.parent / "custom_components" / "cozify_han_dev" / "frontend"
+          / "cozify-han-dev-strategy.js").read_text(encoding="utf-8")
+    assert "const escH = ${ESC_JS};" in js
+    for needle in ("escH(d.name)", "escH(err)", "escH(named.join(', '))", "escH(at(E.data_source, 'last_error')",
+                   "escH(v ?? '–')", "line(GREY, label, escH(v))"):
+        assert needle in js, needle
+    assert "tile.name = `[[[ return ${ESC_JS}(" in js
+    assert not re.search(r"line\([^;]*, d\.name \+", js)
