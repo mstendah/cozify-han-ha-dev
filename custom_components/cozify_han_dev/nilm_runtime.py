@@ -151,7 +151,7 @@ class NilmRuntime:
         self._apply_rejected()
         self.runs: dict[str, dict] = {}
         self.history: dict = {}
-        self.editing: dict = {"name": None, "new": ""}
+        self.editing: dict = self._blank_edit()
         self._edit_timer = None
         # Metered devices (EV chargers, plugs) and temperature trends (1.6.0)
         self.meters = Meters(on_learned=self._save_meter)
@@ -938,6 +938,11 @@ class NilmRuntime:
         await self.hass.async_add_executor_job(work)
         await self.async_appliances_changed()
 
+    def _set_category(self, name: str, kind: str) -> None:
+        self.store.set_category(name, kind)
+        self.store.rebuild_personal()
+        self.engine.refresh_personal()
+
     async def async_forget(self, name: str) -> None:
         """Remove an appliance; its events are asked about again and the name is not guessed any more."""
         if name not in self.appliances():
@@ -1020,7 +1025,7 @@ class NilmRuntime:
         ev = self.unknown_event(cycle_id)
         self.naming = {"cycle_id": cycle_id if ev else None,
                        "name": (ev or {}).get("suggestion") or "",
-                       "category": self.naming.get("category", "other")}
+                       "category": self.naming.get("category", "other"), "make": "", "model": ""}
         self._write_naming()
 
     @callback
@@ -1049,6 +1054,50 @@ class NilmRuntime:
         self.naming = {**self.naming, **changes}
         self._write_naming()
 
+    @staticmethod
+    def _blank_edit() -> dict:
+        return {"name": None, "new": "", "make": "", "model": "", "type": None}
+
+    def details_of(self, name: str) -> dict:
+        """Make and model the user typed for an appliance (empty when none)."""
+        for item in self.entry.options.get(describe.DESCRIBED) or []:
+            if item.get("name") == name:
+                make = (item.get("brand") or "").strip()
+                model = (item.get("model") or "").strip()
+                if make and model.lower().startswith(make.lower()):
+                    model = model[len(make):].strip()
+                return {"make": make, "model": model}
+        return {"make": "", "model": ""}
+
+    @callback
+    def async_pick_edit(self, name: str | None) -> None:
+        """Pick an appliance to change: its name, make, model and type are filled in."""
+        if name and name in self.appliances():
+            self.async_edit(name=name, new=name, type=self.appliances().get(name), **self.details_of(name))
+        else:
+            self.async_edit(name=None, new="", make="", model="", type=None)
+
+    async def async_save_details(self, name: str, make: str, model: str, old: str | None = None) -> None:
+        """Keep make and model of an appliance with the user's own descriptions. No reload: only
+        what the learning reads is refreshed."""
+        make, model = (make or "").strip(), (model or "").strip()
+        items = [dict(d) for d in self.entry.options.get(describe.DESCRIBED) or []]
+        item = next((d for d in items if d.get("name") in (name, old or name)), None)
+        if item is None:
+            if not (make or model):
+                return
+            item = {"name": name, "model": "", "text": ""}
+            items.append(item)
+        item["name"] = name
+        item["brand"] = make
+        item["model"] = f"{make} {model}".strip()
+        if not (item["model"] or (item.get("text") or "").strip()):
+            items.remove(item)
+        new = {**self.entry.options, describe.DESCRIBED: items}
+        self.hass.data.setdefault(DOMAIN, {})[f"options_{self.entry.entry_id}"] = dict(new)   # no reload
+        self.hass.config_entries.async_update_entry(self.entry, options=new)
+        await self.hass.async_add_executor_job(describe.apply, self.engine.library, items)
+
     @callback
     def async_edit(self, **changes) -> None:
         """The appliance picked for renaming or removing, and its new name."""
@@ -1062,7 +1111,7 @@ class NilmRuntime:
             # the choice is shared by every phone and computer, so it closes by itself
             def _close(_now) -> None:
                 self._edit_timer = None
-                self.editing = {"name": None, "new": ""}
+                self.editing = self._blank_edit()
                 self._write_naming()
             self._edit_timer = async_call_later(self.hass, EDIT_OPEN_S, _close)
         self._write_naming()
@@ -1072,12 +1121,19 @@ class NilmRuntime:
         if not name:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="pick_appliance")
         if action == "rename":
-            await self.async_rename(name, self.editing.get("new") or "")
+            new = (self.editing.get("new") or "").strip() or name
+            kind, make, model = self.editing.get("type"), self.editing.get("make"), self.editing.get("model")
+            if new != name:
+                await self.async_rename(name, new)
+            await self.async_save_details(new, make, model, old=name)
+            if kind and kind != self.appliances().get(new) and self.source(new) == "named":
+                await self.hass.async_add_executor_job(self._set_category, new, kind)
+                await self.async_appliances_changed()
         elif action == "forget":
             await self.async_forget(name)
         else:
             await self.async_confirm(name)
-        self.editing = {"name": None, "new": ""}
+        self.editing = self._blank_edit()
         self._write_naming()
 
     @callback
@@ -1096,9 +1152,12 @@ class NilmRuntime:
         category = self.naming.get("category") or "other"
         if category == "other":
             category = guess_category(name)
+        make, model = self.naming.get("make") or "", self.naming.get("model") or ""
         await self.hass.async_add_executor_job(self.store.allow, name)
         await self.hass.async_add_executor_job(self.engine.label, cid, name, category)
-        self.naming = {"cycle_id": None, "name": "", "category": "other"}
+        if make or model:
+            await self.async_save_details(name, make, model)
+        self.naming = {"cycle_id": None, "name": "", "category": "other", "make": "", "model": ""}
         await self.async_appliances_changed()
         self.async_auto_pick()
         return name

@@ -346,3 +346,26 @@ async def test_the_flow_chart_can_show_today_a_week_or_the_month(hass, mock_han,
     rt.history = rt.periods()
     assert rt.period_kwh("week", "Gone plug") == 0.0            # not an appliance now: not a part of the chart
     assert rt.period_kwh("month", "Nothing") == 0.0
+
+
+async def test_make_model_and_type_are_edited_in_one_card_without_reloading(hass, mock_han, tmp_path):
+    from custom_components.cozify_han_dev import describe
+    mock_han()
+    entry = await _setup(hass, {"appliance_learning": True}, tmp_path)
+    rt = hass.data[DOMAIN][f"nilm_{entry.entry_id}"]
+    rt.engine.label(rt.store.add_cycle(Cycle(1000.0, 1050.0, [0.0, 1490.0, 0.0], [0.0, 0.0, 0.0], 0.0)),
+                    "Washer", "other")
+    await rt.async_appliances_changed()
+    rt.async_pick_edit("Washer")                      # the fields come filled in
+    assert rt.editing["new"] == "Washer" and rt.editing["make"] == "" and rt.editing["type"] == "other"
+    rt.async_edit(make="Miele", model="WMH 121 WPS", type="laundry", new="Washing machine")
+    reloaded = []
+    hass.config_entries.async_reload = lambda *_a, **_k: reloaded.append(1)
+    await rt.async_edit_apply("rename")
+    await hass.async_block_till_done()
+    item = next(d for d in entry.options[describe.DESCRIBED] if d["name"] == "Washing machine")
+    assert item["brand"] == "Miele" and item["model"] == "Miele WMH 121 WPS"
+    assert rt.appliances()["Washing machine"] == "laundry"
+    assert not reloaded                               # saving never reloads the integration
+    rt.async_pick_edit("Washing machine")             # and what was typed comes back
+    assert (rt.editing["make"], rt.editing["model"], rt.editing["type"]) == ("Miele", "WMH 121 WPS", "laundry")

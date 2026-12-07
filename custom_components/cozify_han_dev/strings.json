@@ -270,6 +270,19 @@
           "month": "Month",
           "year": "Year"
         }
+      },
+      "nilm_edit_type": {
+        "name": "Appliance type",
+        "state": {
+          "other": "Other",
+          "heating": "Heating",
+          "sauna": "Sauna",
+          "kitchen": "Kitchen",
+          "laundry": "Laundry",
+          "cooling": "Fridge or freezer",
+          "water": "Water heater",
+          "ev": "Electric car"
+        }
       }
     },
     "text": {
@@ -278,6 +291,18 @@
       },
       "nilm_edit_name": {
         "name": "New appliance name"
+      },
+      "nilm_make": {
+        "name": "Make"
+      },
+      "nilm_model": {
+        "name": "Model"
+      },
+      "nilm_edit_make": {
+        "name": "Appliance make"
+      },
+      "nilm_edit_model": {
+        "name": "Appliance model"
       }
     },
     "button": {

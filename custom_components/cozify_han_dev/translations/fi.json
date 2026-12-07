@@ -270,6 +270,19 @@
           "month": "Kuukausi",
           "year": "Vuosi"
         }
+      },
+      "nilm_edit_type": {
+        "name": "Tyyppi",
+        "state": {
+          "other": "Muu",
+          "heating": "Lämmitys",
+          "sauna": "Sauna",
+          "kitchen": "Keittiö",
+          "laundry": "Pyykki",
+          "cooling": "Jääkaappi tai pakastin",
+          "water": "Lämminvesivaraaja",
+          "ev": "Sähköauto"
+        }
       }
     },
     "text": {
@@ -278,6 +291,18 @@
       },
       "nilm_edit_name": {
         "name": "Laitteen uusi nimi"
+      },
+      "nilm_make": {
+        "name": "Merkki"
+      },
+      "nilm_model": {
+        "name": "Malli"
+      },
+      "nilm_edit_make": {
+        "name": "Merkki"
+      },
+      "nilm_edit_model": {
+        "name": "Malli"
       }
     },
     "button": {

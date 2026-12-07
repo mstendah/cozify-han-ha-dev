@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.31.0 – 2026-12-07
+
+**Make, model and type next to the name.** Changing an appliance now opens one card with its name, make, model and type already filled in, and one Save button. When you name a new event you can type make and model too (optional). Make and model help Cozify HAN recognise the appliance, and a make and model that the catalogue knows can be shared with others, without anything personal.
+
+**Do I need to do anything?** No. Add make and model to your appliances when you have a minute: open Appliances, tap an appliance, fill in Make and Model, press Save.
+
+<details>
+<summary>Technical details</summary>
+
+- New entities: texts `nilm_make`, `nilm_model` (naming), `nilm_edit_make`, `nilm_edit_model`, select `nilm_edit_type` (change). Picking an appliance fills the fields (`NilmRuntime.async_pick_edit`); Save renames, stores make and model with the user's descriptions (`described`, key `brand` plus the combined `model`) and changes the type of an appliance the user named (`Store.set_category`).
+- Saving details updates the options without reloading the integration (the update listener sees the options already match).
+- Strings and entity names in en/sv/fi. Tests: 218.
+
+</details>
+
 ## 1.30.3 – 2026-12-07
 
 **Clearer names in "Where it went".** "Always on" is now "Always on (standby)" and "Not identified" is "Not yet recognised", so it is clear that the second one shrinks as the learning improves.

@@ -270,6 +270,19 @@
           "month": "Månad",
           "year": "År"
         }
+      },
+      "nilm_edit_type": {
+        "name": "Typ",
+        "state": {
+          "other": "Övrigt",
+          "heating": "Uppvärmning",
+          "sauna": "Bastu",
+          "kitchen": "Kök",
+          "laundry": "Tvätt",
+          "cooling": "Kyl eller frys",
+          "water": "Varmvattenberedare",
+          "ev": "Elbil"
+        }
       }
     },
     "text": {
@@ -278,6 +291,18 @@
       },
       "nilm_edit_name": {
         "name": "Apparatens nya namn"
+      },
+      "nilm_make": {
+        "name": "Märke"
+      },
+      "nilm_model": {
+        "name": "Modell"
+      },
+      "nilm_edit_make": {
+        "name": "Märke"
+      },
+      "nilm_edit_model": {
+        "name": "Modell"
       }
     },
     "button": {

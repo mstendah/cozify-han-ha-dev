@@ -25,6 +25,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         EventSelect(coordinator, entry, rt, info, "nilm_pick", "Event To Name", "mdi:help-circle-outline"),
         CategorySelect(coordinator, entry, rt, info, "nilm_category", "Appliance Category", "mdi:shape-outline"),
         EditSelect(coordinator, entry, rt, info, "nilm_edit", "Appliance To Change", "mdi:pencil"),
+        EditTypeSelect(coordinator, entry, rt, info, "nilm_edit_type", "Appliance Type", "mdi:shape-outline"),
         PeriodSelect(coordinator, entry, rt, info, "nilm_period", "Consumption Period", "mdi:calendar-range"),
     ])
 
@@ -101,7 +102,27 @@ class EditSelect(NamingEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         # picking the same appliance again closes its details
         same = option == self._rt.editing.get("name")
-        self._rt.async_edit(name=None if option == NONE or same else option, new="")
+        self._rt.async_pick_edit(None if option == NONE or same else option)
+
+
+class EditTypeSelect(NamingEntity, SelectEntity):
+    """The type of the appliance picked for a change (kitchen, laundry ...). Only an appliance you
+    named yourself can change type; a measured one is known by its device."""
+
+    _attr_options = CATEGORIES
+
+    @property
+    def available(self) -> bool:
+        name = self._rt.editing.get("name")
+        return super().available and bool(name) and self._rt.source(name) == "named"
+
+    @property
+    def current_option(self) -> str | None:
+        kind = self._rt.editing.get("type")
+        return kind if kind in CATEGORIES else "other"
+
+    async def async_select_option(self, option: str) -> None:
+        self._rt.async_edit(type=option)
 
 
 class CategorySelect(NamingEntity, SelectEntity):
