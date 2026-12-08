@@ -1,10 +1,14 @@
-# Shared appliance library: design (v2, after independent review)
+# Shared appliance library: design (v3: learned signatures)
 
-Goal: every Cozify HAN gets better at recognising appliances because all users together describe them. Users give make, model and type, and receive the combined library back. Dev installs pull from the dev repo, production installs from Cozify's production repo.
+Goal: every Cozify HAN gets better at recognising appliances because all users together teach it. Users give make, model, type and the learned signature of the appliance (how it looks on the meter), and receive the combined library back, so another home can recognise the same appliance the first time it runs. Dev installs pull from the dev repo, production installs from Cozify's production repo.
 
 Status: steps 1 to 4 are built; the receiver and the production keys are Cozify's part (see the end).
 
 ## What is shared, and what is not
+
+**Learned signature (v3).** For each appliance a home has named and that has at least 5 runs behind it: the number of phases (1 or 3), the power of the on-step on a 10 % grid, the phase split sorted from largest to smallest in steps of 0.1 (so it does not say which phase the appliance is on), the rise time in coarse steps (0, 2, 5, 10, 30, 60, 120, 300 s) and the reactive-to-active ratio in steps of 0.1. Nothing else: no run length (it would say how the appliance is used in this home), no time, no date, no run list, no curve of a single run, no name. The preview shows the phase count and the rounded power. The rounding is on purpose coarse: many homes land on the same values, and a value cannot be traced back to one home. The code is `library_core.round_sig` and `contribute.signature_of`; the preview says "with how it looks on the meter (rounded)".
+
+Not yet shared: the shape of a whole multi-step program (a dishwasher's sequence of heating bursts). Only the on-step features above are, which is what the matcher uses.
 
 Per appliance: brand, model, type, and a small anonymous usage summary: typical power (rounded to 10 W), typical run length (rounded to 5 minutes), and the share of runs in four parts of the day (night, morning, afternoon, evening, in steps of 25 %). Medians over the last 30 days, only when at least 5 runs exist.
 
@@ -35,6 +39,8 @@ The client filters before the preview and before sending (not only on the server
 
 ## Aggregation (in the repo)
 
+(v3) Each home counts once per make, model and type, with its latest signature. A signature is published for an entry only when at least `max(5, 5 %)` homes agree (five, so that no published value is one home's own vector) (same phase count, power within 25 % of the median, similar phase split: `library_core.merge_sigs`); the published values are medians of the agreeing homes, rounded again. If nobody agrees, no signature is published and the entry is still listed from 2 homes as before.
+
 A scheduled workflow runs `tools/build_community.py`:
 
 1. Read rows from the receiver's store, normalise brand and model like the catalogue.
@@ -46,6 +52,12 @@ A scheduled workflow runs `tools/build_community.py`:
    - The thresholds are constants in `tools/build_community.py` and can be raised in one place when the base is larger.
 4. Flag bursts (many new ids for one model within days) in the pull request for the maintainer.
 5. Open a pull request; a maintainer reads and merges; the release is signed by the maintainer's key (kept off the repo). Nothing publishes automatically.
+
+## Matching in another home (v3)
+
+A listed entry with a signature becomes a community signature in the pulled copy (`nilm/signatures.py: set_community`). It is matched in the same way as a signature learned at home, with the phase split compared sorted, so the appliance may be on any phase. Its weight is low: an `early` entry (under 10 homes) can only suggest (its score stays under the auto-label limit), a `normal` entry can label a cycle by itself with a lower confidence than a home's own signature. The label is the starter name of the kind, in the language of the home, and the cycle is marked `auto:community`. A home's own signatures and the starter signatures keep priority (a home's own appliance at the same power always wins), and the home's "I do not have this" and "wrong guess" answers apply to shared signatures too. An early signature never says "running". Cycles labelled `auto:community` are matched again when the home re-judges its history (the library change itself does not trigger it).
+
+Known limit: five fake ids that upload on two days each could publish a false signature. The pull request that publishes the file lists the size of each agreeing group and the homes that disagreed, so the maintainer can see it before signing.
 
 ## Why users stay in
 

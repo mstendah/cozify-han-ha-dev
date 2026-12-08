@@ -716,6 +716,8 @@ class NilmRuntime:
         for ev, sig, sc in self.active_estimates():
             if sig is None or sig.name not in names:
                 continue
+            if sig.source == "community" and sig.confidence <= 0:
+                continue                      # an early shared signature only suggests; it never says "running"
             if longest is not None and now - ev.ts > max(longest, 600.0):
                 continue                      # it never runs this long: something else started
             if sig.source == "seed" and now - ev.ts > sig.dur_max_s:

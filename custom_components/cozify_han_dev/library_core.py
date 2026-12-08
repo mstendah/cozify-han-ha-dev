@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import re
+import statistics
 from typing import Any
 
 try:                                    # inside the integration
@@ -45,6 +47,80 @@ def clean_type(value: Any) -> str | None:
     return clean_text(value, 30)
 
 
+# --- learned signatures ------------------------------------------------------------------------------
+# What a home shares about how an appliance looks on the meter: rounded, without phase names, never a time.
+# Rounded on purpose: the steps are coarse enough that many homes land on the same values.
+RISE_STEPS = (0, 2, 5, 10, 30, 60, 120, 300)
+SIG_MIN_RUNS = 5
+SIG_MIN_HOMES = 5      # homes that must agree before a signature is published
+
+
+def _nearest(value: float, steps) -> int:
+    return min(steps, key=lambda x: abs(x - value))
+
+
+def round_sig(phases: int, power_w: float, split, rise_s, q_ratio) -> dict | None:
+    """The shareable form of one learned signature, or None when it is too thin to share.
+    The phase split is sorted (the receiving home may have the appliance on another phase)."""
+    if phases not in (1, 3) or not isinstance(power_w, (int, float)) or not 20 <= power_w <= 30000:
+        return None
+    out: dict = {"phases": phases, "power_w": int(round(1.1 ** round(math.log(power_w) / math.log(1.1))))}
+    if split is not None and len(split) == 3 and all(isinstance(x, (int, float)) for x in split):
+        out["split"] = [round(x * 10) / 10 for x in sorted(split, reverse=True)]
+    if isinstance(rise_s, (int, float)) and rise_s >= 0:
+        out["rise_s"] = _nearest(rise_s, RISE_STEPS)
+    if isinstance(q_ratio, (int, float)) and 0 <= q_ratio <= 2:
+        out["q"] = round(q_ratio * 10) / 10
+    return out          # no run length: it would say how the appliance is used in this home
+
+
+def clean_sig(value: Any) -> dict | None:
+    """A signature from a file or a row, checked key by key; anything outside the known shape is None."""
+    if not isinstance(value, dict) or set(value) - {"phases", "power_w", "split", "rise_s", "q"}:
+        return None
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)  # noqa: E731
+    split = value.get("split")
+    if split is not None and not (isinstance(split, list) and len(split) == 3 and all(num(x) and 0 <= x <= 1 for x in split)
+                                  and 0.85 <= sum(split) <= 1.15):
+        return None
+    if not num(value.get("power_w")) or not num(value.get("phases")) or value["phases"] not in (1, 3):
+        return None
+    if split is not None and (value["phases"] == 1) != (max(split) >= 0.95):
+        return None                           # a one-phase signature has one phase's share, a three-phase one does not
+    for key in ("rise_s", "q"):
+        if key in value and not num(value[key]):
+            return None
+    return round_sig(int(value["phases"]), float(value["power_w"]), split, value.get("rise_s"), value.get("q"))
+
+
+def merge_sigs(sigs: list[dict], need: int, agree: float = 0.25, split_tol: float = 0.2) -> dict | None:
+    """One signature from the homes that agree, or None when fewer than `need` agree.
+    Agreement: the same phase count, power within `agree` of the median, and a similar phase split."""
+    if len(sigs) < need:
+        return None
+    best: list[dict] = []
+    for phases in (1, 3):
+        group = [x for x in sigs if x["phases"] == phases]
+        if len(group) < need:
+            continue
+        mid = statistics.median(x["power_w"] for x in group)
+        near = [x for x in group if abs(x["power_w"] - mid) <= agree * mid]
+        splits = [x["split"] for x in near if "split" in x]
+        if splits:
+            ref = [statistics.median(c) for c in zip(*splits)]
+            near = [x for x in near if "split" not in x or sum(abs(a - b) for a, b in zip(x["split"], ref)) / 2 <= split_tol]
+        if len(near) > len(best):
+            best = near
+    if len(best) < need:
+        return None
+    pick = lambda key: [x[key] for x in best if key in x]  # noqa: E731
+    split = [statistics.median(c) for c in zip(*pick("split"))] if len(pick("split")) >= need else None
+    rise, q = pick("rise_s"), pick("q")
+    return round_sig(best[0]["phases"], statistics.median(x["power_w"] for x in best), split,
+                     statistics.median(rise) if len(rise) >= need else None,
+                     statistics.median(q) if len(q) >= need else None)
+
+
 def validate(data: Any) -> tuple[list[dict], list[tuple[str, str]]] | None:
     """The entries and the blocked list of a library file, or None when the file is not acceptable."""
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:
@@ -68,6 +144,11 @@ def validate(data: Any) -> tuple[list[dict], list[tuple[str, str]]] | None:
             if not isinstance(watts, (int, float)) or isinstance(watts, bool) or not 1 <= watts <= 30000:
                 return None
             entry["profile"] = {"power_w": float(watts)}
+        if item.get("sig") is not None:
+            sig = clean_sig(item["sig"])
+            if sig is None:
+                return None
+            entry["sig"] = sig
         out.append(entry)
     drop: list[tuple[str, str]] = []
     for item in blocked:

@@ -20,6 +20,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .library_core import SIG_MIN_RUNS, round_sig
 from .shared import shared_appliances
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,8 +50,18 @@ def usage_summary(runs: list[tuple[float, float, float]]) -> dict | None:
             "parts": parts}
 
 
-def appliances(options: dict, rows: list[tuple[str, float, float, float]] | None = None) -> list[dict]:
-    """The list that would be sent. `rows` are (name, start, end, watts) of the named cycles of the last 30 days."""
+def signature_of(sig) -> dict | None:
+    """The shareable form of one learned (personal) signature: rounded, phase-independent, no time, no name.
+    Nothing with fewer than SIG_MIN_RUNS runs behind it."""
+    if sig is None or sig.n < SIG_MIN_RUNS:
+        return None
+    return round_sig(sig.phases, sig.power_w, sig.split, sig.rise_s, sig.q_ratio)
+
+
+def appliances(options: dict, rows: list[tuple[str, float, float, float]] | None = None,
+               sigs: dict | None = None) -> list[dict]:
+    """The list that would be sent. `rows` are (name, start, end, watts) of the named cycles of the last 30 days;
+    `sigs` maps an appliance name to its learned signature."""
     by_name: dict[str, list[tuple[float, float, float]]] = {}
     for name, s, e, w in rows or []:
         by_name.setdefault(name, []).append((s, e, w))
@@ -60,6 +71,9 @@ def appliances(options: dict, rows: list[tuple[str, float, float, float]] | None
         summary = usage_summary(by_name.get(a.get("_name") or "", []))
         if summary:
             item.update(summary)
+        learned = signature_of((sigs or {}).get(a.get("_name") or ""))
+        if learned:
+            item["sig"] = learned
         out.append(item)
     return out
 
@@ -75,6 +89,9 @@ def preview(items: list[dict]) -> str:
         line = f"{a['brand']} {a['model']} ({a['type']})"
         if "power_w" in a:
             line += f", about {a['power_w']} W, {a['minutes']} min"
+        if "sig" in a:
+            g = a["sig"]
+            line += f", looks like {g['phases']} phase{'s' if g['phases'] == 3 else ''}, about {g['power_w']} W (rounded)"
         lines.append(line)
     return "\n".join(lines)
 
@@ -94,6 +111,15 @@ def rows_of(rt) -> list[tuple[str, float, float, float]]:
             for r in rt.store.named_cycles(since)]
 
 
+def sigs_of(rt) -> dict:
+    """appliance name -> its learned signature, from the learning runtime."""
+    best: dict = {}
+    for x in (rt.engine.library.sigs if rt is not None else []):
+        if x.source == "personal" and (x.name not in best or x.n > best[x.name].n):
+            best[x.name] = x                  # one signature per appliance: the one with most runs behind it
+    return best
+
+
 def may_send(lib) -> bool:
     """Only when a receiver exists and the user has switched sharing on (it is off until they do)."""
     return bool(CONTRIBUTE_URL and lib.share)
@@ -104,7 +130,7 @@ async def async_contribute(hass, lib, entry_options: dict, rt, _now=None) -> str
     if not may_send(lib):
         return "dormant"
     rows = await hass.async_add_executor_job(rows_of, rt) if rt is not None else []
-    items = appliances(entry_options, rows)
+    items = appliances(entry_options, rows, sigs_of(rt))
     if not items:
         return "nothing"
     body = payload(install_id(lib.data), items)

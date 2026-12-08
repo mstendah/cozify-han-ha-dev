@@ -5,7 +5,7 @@ import functools
 
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 LIB_DIR = Path(__file__).parent / "library"
@@ -68,6 +68,7 @@ class Signature:
     elements: bool = False             # equal elements, one per phase, switched one at a time by a thermostat
     hours: dict | None = None          # added to the score by the time of day, e.g. {"night": 0.12}
     model: str = ""                    # brand and model, when the signature is of a known model
+    split_sorted: bool = False         # a shared signature: the split is sorted, the phase it ran on is not known
 
 
 def bucket_of(phases: int, total_w: float) -> str:
@@ -89,12 +90,28 @@ def load_models() -> list[dict]:
 
 
 _COMMUNITY: list[dict] = []
+_COMMUNITY_SIGS: list[Signature] = []
+EARLY_CONFIDENCE, NORMAL_CONFIDENCE = 0.0, 0.4     # an early entry can only suggest (score stays under 0.55)
 
 
 def set_community(models: list[dict]) -> None:
-    """The pulled shared library (checked entries only); the shipped catalogue still comes first."""
-    global _COMMUNITY
+    """The pulled shared library (checked entries only); the shipped catalogue still comes first.
+    Entries with a learned signature also become signatures that other homes' cycles are matched against."""
+    global _COMMUNITY, _COMMUNITY_SIGS
     _COMMUNITY = list(models)
+    sigs = []
+    for i, m in enumerate(_COMMUNITY):
+        sig = m.get("sig")
+        if not sig:
+            continue
+        early = m.get("confidence") != "normal"
+        sigs.append(Signature(
+            id=f"community:{i}", name=m.get("type", ""), category=m.get("kind") or "other", phases=sig["phases"],
+            power_w=float(sig["power_w"]), power_tol=0.18 if early else 0.15,
+            source="community", confidence=EARLY_CONFIDENCE if early else NORMAL_CONFIDENCE,
+            split=sig.get("split"), split_sorted=True, rise_s=sig.get("rise_s"), q_ratio=sig.get("q"),
+            kind=m.get("kind") or "", model=f"{m['brand']} {m['model']}"))
+    _COMMUNITY_SIGS = sigs
 
 
 def find_model(kind: str, text: str) -> dict | None:
@@ -168,7 +185,8 @@ def shape(sig: Signature, cyc: Cycle) -> float:
     """0.03..1: how well the shape of the on-step fits (phase split, rise time, reactive power)."""
     f = 1.0
     if sig.split is not None:
-        dist = sum(abs(a - b) for a, b in zip(sig.split, cyc.split)) / 2.0
+        mine = sorted(cyc.split, reverse=True) if sig.split_sorted else cyc.split
+        dist = sum(abs(a - b) for a, b in zip(sig.split, mine)) / 2.0
         f *= max(SHAPE_FLOOR, _gauss(dist, SPLIT_TOL))
     if sig.rise_s is not None:
         f *= max(SHAPE_FLOOR, _gauss(abs(cyc.rise_s - sig.rise_s), max(6.0, sig.rise_s)))
@@ -181,6 +199,9 @@ class Library:
     def __init__(self, sigs: list[Signature] | None = None):
         self.sigs: list[Signature] = sigs or []
         self.other_names: dict[str, str] = {}
+        self.kind_names: dict[str, str] = {}     # kind -> the name of its starter signature (for shared signatures)
+        self.kind_ids: dict[str, list[str]] = {}    # kind -> ids of its starter signatures
+        self.kind_cats: dict[str, str] = {}      # kind -> category of its starter signature
         self.skip: set[str] = set()     # starter signatures of appliances the home does not have
         self.wrong: set[tuple[str, str]] = set()    # (starter id, kind of cycle) the user said was a wrong guess
 
@@ -199,6 +220,10 @@ class Library:
                     lib.other_names[other] = name
             # "src" and other documentation keys are not part of a signature
             lib.sigs.append(Signature(**{**{k: v for k, v in s.items() if k in fields}, "name": name}))
+            if s.get("kind") and not s.get("id", "").startswith(("model:", "desc:")):
+                lib.kind_names.setdefault(s["kind"], name)
+                lib.kind_cats.setdefault(s["kind"], s.get("category", "other"))
+                lib.kind_ids.setdefault(s["kind"], []).append(s["id"])
         return lib
 
     def add_models(self, wanted: dict[str, str]) -> list[str]:
@@ -243,7 +268,12 @@ class Library:
 
     def match(self, cyc: Cycle, top: int = 3, hour: int | None = None) -> list[tuple[Signature, float]]:
         kind = bucket_of(cyc.n_phases, cyc.total_w)
-        r = [(s, score(s, cyc)) for s in self.sigs
+        def allowed(c) -> bool:             # the home's "I do not have this" and "wrong guess" apply to shared signatures too
+            ids = self.kind_ids.get(c.kind, [])
+            return bool(ids) and not all(i in self.skip for i in ids) and not any((i, kind) in self.wrong for i in ids)
+        shared = [replace(c, name=self.kind_names[c.kind], category=self.kind_cats.get(c.kind, c.category))
+                  for c in _COMMUNITY_SIGS if allowed(c)]
+        r = [(s, score(s, cyc)) for s in [*self.sigs, *shared]
              if not (s.source == "seed" and (s.id in self.skip or (s.id, kind) in self.wrong))]
         part = None if hour is None else "night" if (hour >= 22 or hour < 6) else "day"
         r = [(s, v * (1.25 if s.source == "personal" else 1.0) + ((s.hours or {}).get(part, 0.0) if part else 0.0))

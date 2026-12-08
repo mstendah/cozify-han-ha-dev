@@ -4,6 +4,21 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.40.0 – 2026-12-08
+
+**The shared library now carries what appliances look like on the meter.** With the shared library on, your named appliances (at least 5 runs each) share a rounded "signature": how many phases, roughly how many watts, how the power is split and how fast it rises, with no names, no times and no run lengths. Homes that pull the library can then recognise the same appliance the first time it runs. A signature is only published when at least five homes agree, and a shared signature suggests first: only well-supported ones name a cycle by themselves.
+
+**Do I need to do anything?** No. Sharing stays off until you switch it on, and nothing is sent anywhere until Cozify has a receiving address.
+
+<details>
+<summary>Technical details</summary>
+
+- `library_core.round_sig`, `clean_sig`, `merge_sigs`; `contribute.signature_of`; the preview shows phases and rounded power. Aggregation in `tools/build_community.py` (needs 5 agreeing homes, lists group sizes in the report).
+- `nilm/signatures.py`: community signatures (`source="community"`), phase split compared sorted, early entries capped under the auto-label limit, the home's skip and wrong-guess answers respected; `engine.py` lets the home's own appliance win at the same power.
+- Reviewed by an independent model for privacy and matching; its findings are fixed or written down in `docs/LIBRARY_SHARING.md`.
+
+</details>
+
 ## 1.39.0 – 2026-12-08
 
 **Entity names are English for everyone by default.** Changing the Home Assistant language no longer changes any entity name. If you want the names in Swedish or Finnish, choose it under *Configure → General → Entity names*.

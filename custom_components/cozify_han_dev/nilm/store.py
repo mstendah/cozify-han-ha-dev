@@ -142,7 +142,7 @@ class Store:
         names taken from a device that is a meter itself, so they can be decided again."""
         n = self.db.execute(
             "UPDATE cycles SET label=NULL, label_src=NULL, sig_id=NULL, score=NULL, status='new'"
-            " WHERE status='auto' AND label_src IN ('auto:seed','auto:personal')"
+            " WHERE status='auto' AND label_src IN ('auto:seed','auto:personal','auto:community')"
             " AND abs(dp1)+abs(dp2)+abs(dp3) >= ?", (min_w,)).rowcount
         if not_meter is not None:
             for r in self.db.execute("SELECT id, label FROM cycles WHERE label_src='metered'").fetchall():

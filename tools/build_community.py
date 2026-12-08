@@ -3,7 +3,7 @@
 
     python tools/build_community.py ROWS.jsonl [--existing PATH] [--out PATH] [--report PATH]
 
-One JSON object per line: {"install", "day", "brand", "model", "type", "power_w"?, "minutes"?, "parts"?}.
+One JSON object per line: {"install", "day", "brand", "model", "type", "power_w"?, "minutes"?, "parts"?, "sig"?}.
 Rules (docs/LIBRARY_SHARING.md): rows are checked with the integration's own filter; only the latest
 90 days count; an id counts once and only from its second upload day; an entry is listed from 2 homes,
 a usage profile is added when at least max(3, 5 %) of the homes of that type agree; entries under 10
@@ -41,7 +41,8 @@ def build(rows: list[dict], today: date, blocked: list | None = None) -> tuple[d
         brand, model, typ = core.clean_text(r.get("brand")), core.clean_text(r.get("model")), core.clean_type(r.get("type"))
         day, ident = str(r.get("day") or ""), str(r.get("install") or "")
         if brand and model and typ and ident and day >= since:
-            good.append({**r, "brand": brand, "model": model, "type": typ, "day": day, "install": ident})
+            good.append({**r, "brand": brand, "model": model, "type": typ, "day": day, "install": ident,
+                         "sig": core.clean_sig(r["sig"]) if r.get("sig") is not None else None})
     days: dict[str, set] = defaultdict(set)
     for r in good:
         days[r["install"]].add(r["day"])
@@ -69,6 +70,17 @@ def build(rows: list[dict], today: date, blocked: list | None = None) -> tuple[d
             agree = [w for w in watts.values() if abs(w - mid) <= AGREE * mid]
             if len(agree) >= need:
                 entry["profile"] = {"power_w": float(round(statistics.median(agree) / 10) * 10)}
+        # a learned signature: one per home (its latest), published only when enough homes agree on it
+        latest: dict[str, dict] = {}
+        for i in sorted(items, key=lambda x: x["day"]):
+            if i.get("sig"):
+                latest[i["install"]] = i["sig"]
+        merged = core.merge_sigs(list(latest.values()), max(core.SIG_MIN_HOMES, need))
+        if merged:
+            entry["sig"] = merged
+            apart = [x for x in latest.values() if x["phases"] != merged["phases"] or abs(x["power_w"] - merged["power_w"]) > AGREE * merged["power_w"]]
+            notes.append(f"{first['brand']} {first['model']}: signature from {len(latest) - len(apart)} agreeing of {len(latest)} homes"
+                         + (f" ({len(apart)} differ)" if apart else ""))
         models.append(entry)
         first_day: dict[str, str] = {}
         for i in items:
