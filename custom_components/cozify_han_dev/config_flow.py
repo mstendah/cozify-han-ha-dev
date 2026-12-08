@@ -508,7 +508,7 @@ class CozifyOptionsFlowHandler(config_entries.OptionsFlow):
                 ): bool,
                 vol.Optional(
                     ENTITY_NAMES,
-                    default=opts.get(ENTITY_NAMES, NAMES_LANGUAGE)
+                    default=opts.get(ENTITY_NAMES, NAMES_ENGLISH)
                 ): selector.SelectSelector(selector.SelectSelectorConfig(
                     options=[NAMES_ENGLISH, NAMES_LANGUAGE], translation_key=ENTITY_NAMES,
                     mode=selector.SelectSelectorMode.LIST)),

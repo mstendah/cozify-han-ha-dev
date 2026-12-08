@@ -4,6 +4,20 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.39.0 – 2026-12-08
+
+**Entity names are English for everyone by default.** Changing the Home Assistant language no longer changes any entity name. If you want the names in Swedish or Finnish, choose it under *Configure → General → Entity names*.
+
+**Do I need to do anything?** No. Installations that already exist keep the names they have.
+
+<details>
+<summary>Technical details</summary>
+
+- The default of the `entity_names` option is `english` for new entries (it was "Home Assistant's language"); the migration for older entries is unchanged. Entity ids are unchanged in both modes.
+- New `docs/ENTITY_NAMES_STANDARD.md`: the rule for every Cozify integration.
+
+</details>
+
 ## 1.38.2 – 2026-12-07
 
 **The question card stays short.** The extra "Other type" field only appears once you have started typing a name, as before.
