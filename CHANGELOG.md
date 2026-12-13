@@ -4,6 +4,22 @@ This is the development copy of the [official Cozify HAN integration](https://gi
 
 Each version starts with a short summary and the answer to "Do I need to do anything?". Technical details follow for those who want them.
 
+## 1.40.1 – 2026-12-13
+
+**Far fewer "unknown appliance" messages, and nothing from another home.** The same kind of unknown load (for example a heater that switches on and off every minute) is announced once in a while instead of every time, small loads are only counted, and at most four are announced in an hour. When a HAN has its rooms chosen, only devices in those rooms are followed: a plug, a heat pump or a helper sensor with no room, for example from a second home, no longer feeds this home's learning.
+
+**Do I need to do anything?** Only if you have a second home or a device that should be followed but has no room: give it a room in Home Assistant. Events are still listed and can be named as before; only the announcement is held back.
+
+<details>
+<summary>Technical details</summary>
+
+- `nilm_runtime.NilmRuntime._announce_unknown`: no event under `LIST_MIN_W`, none for the same phase count and power (within 20 %) within `NOTIFY_SAME_H` (6) hours, at most `NOTIFY_MAX_H` (4) per hour. The `cozify_han_dev_unknown_appliance` event is the only thing held back; cycles are stored and listed as before.
+- `_discover`: with `appliance_areas` set, an entity with no area is skipped (before, only entities in other areas were).
+- Learning still runs for one HAN at a time (the oldest with learning on); the other HANs in the same home keep it off.
+- Tests: `test_with_rooms_chosen_only_devices_in_those_rooms_are_followed`, `test_the_same_kind_of_unknown_event_is_announced_once_in_a_while`.
+
+</details>
+
 ## 1.40.0 – 2026-12-08
 
 **The shared library now carries what appliances look like on the meter.** With the shared library on, your named appliances (at least 5 runs each) share a rounded "signature": how many phases, roughly how many watts, how the power is split and how fast it rises, with no names, no times and no run lengths. Homes that pull the library can then recognise the same appliance the first time it runs. A signature is only published when at least five homes agree, and a shared signature suggests first: only well-supported ones name a cycle by themselves.

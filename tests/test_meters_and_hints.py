@@ -534,3 +534,46 @@ def test_idle_indoor_units_are_found_too():
                          "sensor.plug_power": 0.030 + 0.004 * i})
     assert m.is_twin("sensor.a_current_power", "sensor.b_current_power")
     assert not m.is_twin("sensor.a_current_power", "sensor.plug_power")
+
+
+async def test_with_rooms_chosen_only_devices_in_those_rooms_are_followed(hass, mock_han, tmp_path):
+    """A reading with no room (a plug or a helper sensor of the other home) never feeds this home's learning."""
+    from homeassistant.helpers import area_registry as ar
+
+    mock_han()
+    hass.config.config_dir = str(tmp_path)
+    home = ar.async_get(hass).async_create("Home kitchen")
+    reg = er.async_get(hass)
+    mine = reg.async_get_or_create("sensor", "shelly", "plug-a", suggested_object_id="home_power",
+                                   original_device_class="power")
+    reg.async_update_entity(mine.entity_id, area_id=home.id)
+    no_room = reg.async_get_or_create("sensor", "template", "tpl-b", suggested_object_id="other_house_power",
+                                      original_device_class="power")
+    for e in (mine, no_room):
+        hass.states.async_set(e.entity_id, "500", {"unit_of_measurement": "W", "device_class": "power"})
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST},
+                            options={"appliance_learning": True, "appliance_areas": [home.id]}, entry_id="rooms_entry")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    rt = entry.runtime_data.nilm
+    assert mine.entity_id in rt.meters.meters and no_room.entity_id not in rt.meters.meters
+
+
+async def test_the_same_kind_of_unknown_event_is_announced_once_in_a_while(hass, mock_han, tmp_path):
+    """A thermostat load that cycles every minute is one message, not sixty."""
+    mock_han()
+    hass.config.config_dir = str(tmp_path)
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST}, options={"appliance_learning": True},
+                            entry_id="notify_entry")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    rt = entry.runtime_data.nilm
+    ev = lambda w, ph=1: {"power_w": w, "phases": ph}        # noqa: E731
+    assert rt._announce_unknown(ev(1300)) is True
+    assert rt._announce_unknown(ev(1310)) is False           # the same load again
+    assert rt._announce_unknown(ev(250)) is False            # a small one is only counted
+    assert rt._announce_unknown(ev(1300, 3)) is True         # another phase count is another kind
+    assert rt._announce_unknown(ev(6000)) is True and rt._announce_unknown(ev(2200)) is True
+    assert rt._announce_unknown(ev(4000)) is False          # no more than four an hour
